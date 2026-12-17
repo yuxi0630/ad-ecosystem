@@ -1,0 +1,1 @@
+import react from '@vitejs/plugin-react';import {defineConfig} from 'vite';export default defineConfig({cacheDir:".cache/vite",plugins:[react()],server:{port:3004,strictPort:true,proxy:{'/api':{target:'http://localhost:8084',changeOrigin:true}}}});

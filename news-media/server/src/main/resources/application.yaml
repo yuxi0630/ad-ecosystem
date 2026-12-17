@@ -1,0 +1,13 @@
+server:
+  port: 8083
+spring:
+  application:
+    name: news-media
+  datasource:
+    url: jdbc:postgresql://${NEWS_MEDIA_DB_HOST:localhost}:${NEWS_MEDIA_DB_PORT:5432}/${NEWS_MEDIA_DB_NAME:news_media}
+    username: ${NEWS_MEDIA_DB_USERNAME}
+    password: ${NEWS_MEDIA_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  sql:
+    init:
+      mode: never

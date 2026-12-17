@@ -1,0 +1,22 @@
+# Local credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+
+# Dependencies, build output and local caches
+node_modules/
+dist/
+dist-ssr/
+target/
+.cache/
+*.log
+
+# Local IDE and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

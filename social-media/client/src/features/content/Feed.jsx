@@ -1,0 +1,61 @@
+import { useState } from 'react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { useResource } from '../../hooks/useResource.js';
+import Icon from '../../components/Icon.jsx';
+import PostCard from './PostCard.jsx';
+import BackLink from '../../components/BackLink.jsx';
+import SideNav from '../../components/SideNav.jsx';
+import AdCard from '../advertising/AdCard.jsx';
+export default function Feed({ detail = false, activity, reactions, toggle }) {
+  const { data: articles, error } = useResource('articles');
+  const data = articles ? [...activity.posts, ...articles] : activity.posts.length ? activity.posts : null;
+  const { data: categories } = useResource('content-categories');
+  const [params, setParams] = useSearchParams();
+  const [share, setShare] = useState(null);
+  const { id } = useParams();
+  const category = params.get('category') || '';
+  const home = !detail && !category && !params.get('q');
+  const sort = params.get('sort') || 'new';
+  const q = params.get('q') || '';
+  function filter(key, value) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    if (key !== 'page') next.delete('page');
+    setParams(next);
+  }
+  const rows = (data || []).filter(p => (!category || p.category === category) && (p.title + p.summary + p.author + p.category).includes(q)).sort((a, b) => sort === 'old' ? a.publishedAt.localeCompare(b.publishedAt) : b.publishedAt.localeCompare(a.publishedAt));
+  const pages = Math.max(1, Math.ceil(rows.length / 6));
+  const page = Math.max(1, Math.min(pages, Number(params.get('page')) || 1));
+  const post = data?.find(p => p.id === Number(id));
+  if (!detail && params.get('view') === 'saved') return <Navigate replace to="/profile?tab=saved" />;
+
+  return <div className="social-layout">
+    <SideNav categories={categories} current={home ? 'home' : category} />
+    <section className="feed-column" aria-label="图文动态">
+      {detail ? <div className="feed-detail-heading"><BackLink /><h1>动态详情</h1></div> : (
+        <div className="feed-toolbar">
+          <h1>{q ? '搜索结果' : category ? category + '频道' : '全部动态'}</h1>
+          <div className="feed-order" role="group" aria-label="发布时间排序">
+            <button type="button" aria-pressed={sort !== 'old'} onClick={() => filter('sort', '')}>最新</button>
+            <button type="button" aria-pressed={sort === 'old'} onClick={() => filter('sort', 'old')}>最早</button>
+          </div>
+        </div>
+      )}
+      {q && <div className="filter-summary">与“{q}”相关的 {rows.length} 条动态 <button onClick={() => filter('q', '')}>清除搜索</button></div>}
+      {error && <p className="error" role="alert">{error}</p>}{!articles && !error && (!detail || !post) && <p className="empty">正在加载动态…</p>}
+      {detail ? <>{post ? <PostCard key={post.id} post={post} activity={activity} expanded reaction={reactions[post.id]} onToggle={toggle} onShare={setShare} /> : articles && <p className="empty">这条动态不存在。<Link to="/">返回首页</Link></p>}<AdCard /></> : <>
+        {rows.slice((page - 1) * 6, page * 6).map((p, i) => <div key={p.id}><PostCard post={p} activity={activity} reaction={reactions[p.id]} onToggle={toggle} onShare={setShare} />{i === 2 && <AdCard />}</div>)}
+        {data && !rows.length && <section className="empty"><Icon name="search" size={28} /><h2>没有找到相关内容</h2><p>换一个关键词，或浏览其他频道。</p><Link to="/">浏览首页</Link></section>}
+        {rows.length > 0 && <div className="pagination"><button disabled={page <= 1} onClick={() => filter('page', String(page - 1))}>上一页</button><span>{page} / {pages}</span><button disabled={page >= pages} onClick={() => filter('page', String(page + 1))}>下一页</button></div>}
+      </>}
+    </section>
+    <aside className="right-rail"><section className="rail-card"><div className="rail-heading"><h2>话题榜</h2><Icon name="topic" size={18} /></div>
+      <ol className="topic-list">{categories?.map(c => ({ name: c, count: data?.filter(p => p.category === c).length }))
+        .sort((a, b) => (b.count ?? 0) - (a.count ?? 0)).map(({ name, count }, i) => <li key={name}><Link className="topic-row" to={'/?category=' + encodeURIComponent(name)}><span className="topic-rank">{i + 1}</span><strong>{name}日常</strong><small>{count === undefined ? '加载中' : count + ' 篇动态'}</small></Link></li>)}</ol>
+      </section>
+      <section className="rail-card"><div className="rail-heading"><h2>值得一看</h2></div>{articles?.filter(p => p.id !== post?.id).slice(0, 3).map(p => <Link className="discovery-row" key={p.id} to={'/posts/' + p.id}><div><span>{p.title}</span><small>{p.author}</small></div>{p.cover && <img src={p.cover} alt="" loading="lazy" />}</Link>)}</section>
+      <p className="site-note">拾光 · Mock 演示<br />互动记录保存在当前浏览器</p>
+    </aside>
+    {share && <div className="overlay" onClick={e => { if (e.target === e.currentTarget) setShare(null); }} onKeyDown={e => { if (e.key === 'Escape') setShare(null); }}><section className="modal" role="dialog" aria-modal="true" aria-label="分享动态"><h2>分享动态</h2><p>{share.title}</p><label>动态链接<input readOnly autoFocus value={window.location.origin + '/posts/' + share.id} onFocus={e => e.target.select()} /></label><small>复制链接即可分享这条动态。</small><button onClick={() => setShare(null)}>关闭</button></section></div>}
+  </div>;
+}

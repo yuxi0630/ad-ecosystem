@@ -1,0 +1,13 @@
+server:
+  port: 8084
+spring:
+  application:
+    name: social-media
+  datasource:
+    url: jdbc:postgresql://${SOCIAL_MEDIA_DB_HOST:localhost}:${SOCIAL_MEDIA_DB_PORT:5432}/${SOCIAL_MEDIA_DB_NAME:social_media}
+    username: ${SOCIAL_MEDIA_DB_USERNAME}
+    password: ${SOCIAL_MEDIA_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  sql:
+    init:
+      mode: never
