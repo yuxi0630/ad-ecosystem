@@ -1,8 +1,5 @@
-import { mockRequest } from "../mock/handler.js";
-export const mockMode = import.meta.env.VITE_USE_MOCK !== "false";
 let csrf;
 export async function request(path, options = {}) {
-  if (mockMode) return mockRequest(path, options);
   const method = options.method || "GET";
   if (!["GET", "HEAD"].includes(method) && !csrf)
     csrf = await request("/auth/csrf");
@@ -48,5 +45,5 @@ export async function request(path, options = {}) {
     path === "/auth/password"
   )
     csrf = null;
-  return data;
+  return data?.code === "SUCCESS" ? data.data : data;
 }

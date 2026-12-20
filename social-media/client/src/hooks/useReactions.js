@@ -1,20 +1,31 @@
-import { useState } from 'react';
-function read(key) {
-  try {
-    const stored = localStorage.getItem(key);
-    const legacy = key === 'social-demo-reactions:demo' ? localStorage.getItem('social-demo-reactions') : null;
-    return JSON.parse(stored || legacy || '{}');
-  } catch { return {}; }
-}
+import { useEffect, useRef, useState } from 'react';
+import { getData, mutate } from '../api/business.js';
+
 export function useReactions(userId) {
-  const key = 'social-demo-reactions:' + userId;
-  const [reactions, setReactions] = useState(() => userId ? read(key) : {});
-  function toggle(id, kind) {
+  const [reactions, setReactions] = useState({});
+  const [reactionError, setReactionError] = useState('');
+  const pending = useRef(false);
+
+  useEffect(() => {
     if (!userId) return;
-    const previous = read(key);
-    const next = { ...previous, [id]: { ...previous[id], [kind]: !previous[id]?.[kind] } };
-    localStorage.setItem(key, JSON.stringify(next));
-    setReactions(next);
+    let active = true;
+    getData('reactions').then(rows => { if (active) setReactions(rows); })
+      .catch(error => { if (active) setReactionError(error.message); });
+    return () => { active = false; };
+  }, [userId]);
+
+  async function toggle(id, kind) {
+    if (!userId || pending.current) return;
+    pending.current = true;
+    setReactionError('');
+    try {
+      setReactions(await mutate('reactions/' + encodeURIComponent(id), { kind, active: !reactions[id]?.[kind] }, 'PUT'));
+    } catch (error) {
+      setReactionError(error.message);
+    } finally {
+      pending.current = false;
+    }
   }
-  return { reactions, toggle };
+
+  return { reactions, toggle, reactionError };
 }

@@ -1,0 +1,114 @@
+package com.adplatform.service;
+
+import com.adplatform.dao.*;
+import com.adplatform.dao.DeliveryDao.Candidate;
+import com.adplatform.model.*;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.*;
+import org.slf4j.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class RecommendationService {
+    public record Match(UUID deliveryId, long adId, String title, String description, String imageUrl, String targetUrl) {}
+    private record Ranked(Candidate ad, double relevance, double interest, double commercial) {
+        double score(double alpha, double beta, double gamma, double maxCommercial) {
+            return alpha * relevance + beta * interest + gamma * (maxCommercial == 0 ? 0 : commercial / maxCommercial);
+        }
+    }
+    private static final Logger LOG = LoggerFactory.getLogger(RecommendationService.class);
+    private final DeliveryDao dao;
+    private final IdentityDao identities;
+    private final InterestService interests;
+    private final double threshold, alpha, beta, gamma;
+    private final BigDecimal share;
+
+    public RecommendationService(DeliveryDao dao, IdentityDao identities, InterestService interests,
+        @Value("${app.recommendation.jaccard-threshold:0.2}") double threshold,
+        @Value("${app.recommendation.relevance-weight:0.4}") double alpha,
+        @Value("${app.recommendation.interest-weight:0.4}") double beta,
+        @Value("${app.recommendation.commercial-weight:0.2}") double gamma,
+        @Value("${app.billing.media-share:0.70}") BigDecimal share) {
+        if (!betweenZeroAndOne(threshold) || !betweenZeroAndOne(alpha) || !betweenZeroAndOne(beta)
+                || !betweenZeroAndOne(gamma) || Math.abs(alpha + beta + gamma - 1) > 0.00001
+                || share.compareTo(BigDecimal.ZERO) < 0 || share.compareTo(BigDecimal.ONE) > 0 || share.scale() > 4) {
+            throw new IllegalArgumentException("Invalid recommendation or revenue settings");
+        }
+        this.dao = dao;
+        this.identities = identities;
+        this.interests = interests;
+        this.threshold = threshold;
+        this.alpha = alpha;
+        this.beta = beta;
+        this.gamma = gamma;
+        this.share = share;
+    }
+
+    @Transactional
+    public Match request(SignedSite site, String slotCode, String context, UUID localVisitor) {
+        if (!site.memberType().equals("PUBLISHER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅媒体可请求广告");
+        long started = System.nanoTime();
+        var slot = dao.slot(site.siteId(), slotCode);
+        if (slot == null) return null;
+        var now = OffsetDateTime.now();
+        UUID visitor = identities.resolve(site.siteId(), localVisitor);
+        var profile = interests.profile(visitor, now);
+        var eligible = dao.eligible(now, slot);
+        List<Ranked> recalled = new ArrayList<>();
+        int exact = 0;
+        int tags = 0;
+        for (var ad : eligible) {
+            double relevance = 0;
+            boolean productMatch = false;
+            double similarity = 0;
+            for (var browse : profile.history()) {
+                productMatch |= ad.siteId().equals(browse.siteId()) && ad.productId() == browse.productId();
+                similarity = Math.max(similarity, jaccard(ad.tags(), new HashSet<>(browse.tags())));
+            }
+            if (productMatch) { exact++; relevance = 1; }
+            if (similarity > 0 && similarity >= threshold) {
+                tags++;
+                relevance = Math.max(relevance, similarity);
+            }
+            if (relevance > 0) recalled.add(new Ranked(ad, relevance,
+                profile.weights().categories().getOrDefault(ad.category(), 0.0), commercial(ad)));
+        }
+        boolean fallback = recalled.isEmpty();
+        if (fallback) {
+            for (var ad : eligible) recalled.add(new Ranked(ad, ad.category().equalsIgnoreCase(context) ? 1 : 0, 0, commercial(ad)));
+        }
+        double max = recalled.stream().mapToDouble(Ranked::commercial).max().orElse(0);
+        var ranking = Comparator.comparingDouble((Ranked item) -> item.score(alpha, beta, gamma, max)).reversed()
+            .thenComparingLong(item -> item.ad().id());
+        var result = recalled.stream().min(ranking).orElse(null);
+        LOG.info("recommendation eligible={} exact={} tags={} candidates={} fallback={} ad={} elapsedMs={}",
+            eligible.size(), exact, tags, recalled.size(), fallback, result == null ? null : result.ad().id(),
+            (System.nanoTime()-started)/1_000_000);
+        if (result == null) return null;
+        var ad = result.ad();
+        UUID delivery = UUID.randomUUID();
+        dao.delivered(delivery, ad, slot, visitor, share);
+        LOG.info("ad delivery={} ad={} slot={}", delivery, ad.id(), slot.id());
+        return new Match(delivery, ad.id(), ad.title(), ad.description(), ad.imageUrl(), ad.targetUrl());
+    }
+
+    static double jaccard(Set<String> a, Set<String> b) {
+        long intersection = a.stream().filter(b::contains).count();
+        long union = (long) a.size() + b.size() - intersection;
+        return union == 0 ? 0 : (double) intersection / union;
+    }
+
+    private static double commercial(Candidate ad) {
+        if (ad.billingType().equals("CPM")) return ad.unitPrice().doubleValue();
+        double ctr = (ad.clicks() + 2.0) / (ad.impressions() + 100.0);
+        return ctr * ad.unitPrice().doubleValue() * 1000;
+    }
+
+    private static boolean betweenZeroAndOne(double input) { return input >= 0 && input <= 1; }
+}
+

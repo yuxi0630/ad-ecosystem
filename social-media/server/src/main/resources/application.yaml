@@ -1,5 +1,14 @@
 server:
   port: 8084
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: SOCIAL_MEDIA_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${SOCIAL_MEDIA_COOKIE_SECURE:false}
 spring:
   application:
     name: social-media
@@ -10,4 +19,17 @@ spring:
     driver-class-name: org.postgresql.Driver
   sql:
     init:
-      mode: never
+      mode: ${SOCIAL_MEDIA_DB_INIT:always}
+      data-locations: classpath:data.sql
+
+logging:
+  file:
+    name: ${LOG_FILE:logs/social-media.log}
+  pattern:
+    level: "%5p [social-media,traceId=%X{traceId:-}]"
+    dateformat: "yyyy-MM-dd'T'HH:mm:ss.SSSXXX,UTC"
+  logback:
+    rollingpolicy:
+      max-file-size: ${LOG_MAX_FILE_SIZE:10MB}
+      max-history: ${LOG_MAX_HISTORY:30}
+      total-size-cap: ${LOG_TOTAL_SIZE_CAP:1GB}

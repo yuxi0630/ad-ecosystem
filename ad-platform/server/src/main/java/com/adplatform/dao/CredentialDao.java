@@ -22,7 +22,7 @@ public class CredentialDao {
   public SiteCredential credential(long id) {
     return first(
       db.query(
-        "SELECT site_id,api_key,status,created_at,updated_at FROM site_credentials WHERE member_id=?",
+        "SELECT site_id,left(api_key,6) || '…' AS api_key,status,created_at,updated_at FROM site_credentials WHERE member_id=?",
         DataClassRowMapper.newInstance(SiteCredential.class),
         id
       )

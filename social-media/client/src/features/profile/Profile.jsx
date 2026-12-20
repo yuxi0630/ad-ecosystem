@@ -21,14 +21,14 @@ const emptyMessages = {
 export default function Profile({ activity, reactions }) {
   const { data: articles, error } = useResource('articles');
   const { data: categories } = useResource('content-categories');
-  const posts = articles ? [...activity.posts, ...articles] : activity.posts.length ? activity.posts : null;
+  const posts = articles ? [...activity.posts, ...articles.filter(article => !activity.posts.some(post => post.id === article.id))] : activity.posts.length ? activity.posts : null;
   const [params] = useSearchParams();
   const tab = sections.some(([key]) => key === params.get('tab')) ? params.get('tab') : 'posts';
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
   const { profile } = activity;
   const comments = activity.comments.filter(comment => comment.ownerId === activity.user.id);
-  const ownPosts = activity.posts.filter(post => post.ownerId === activity.user.id);
+  const ownPosts = (posts || []).filter(post => post.ownerId === activity.user.id);
   const saved = (posts || []).filter(post => reactions[post.id]?.saved);
   const liked = (posts || []).filter(post => reactions[post.id]?.liked);
   const items = { posts: ownPosts, saved, liked }[tab];
@@ -37,15 +37,17 @@ export default function Profile({ activity, reactions }) {
   const needsArticles = tab === 'saved' || tab === 'liked';
   const loading = needsArticles && !articles && !error;
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     if (!fields.get('name').trim()) {
       setMessage('请输入昵称。');
       return;
     }
-    if (!activity.saveProfile(fields.get('name'), fields.get('bio'))) {
-      setMessage('资料保存失败，请检查浏览器存储设置。');
+    try {
+      if (!await activity.saveProfile(fields.get('name'), fields.get('bio'))) throw new Error('资料保存失败，请重试。');
+    } catch (error) {
+      setMessage(error.message);
       return;
     }
     setEditing(false);

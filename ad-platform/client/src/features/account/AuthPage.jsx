@@ -103,7 +103,6 @@ export default function AuthPage({ register }) {
             {register ? "返回登录" : "注册与入驻"}
           </NavLink>
         </p>
-        {import.meta.env.VITE_USE_MOCK !== "false" && <p className="demo-help">Mock 演示账号为 admin、advertiser、publisher。<br />统一密码为 demo123，演示注册账号也使用此密码。</p>}
       </section>
     </main>
   );

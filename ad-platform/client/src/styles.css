@@ -112,14 +112,6 @@ form p { margin-bottom: 12px; }
 .header-context, .header-account, .sign-out { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .header-context > span { font-weight: 700; }
 .header-user { color: inherit; overflow-wrap: anywhere; }
-.environment-label {
-  padding: 2px 6px;
-  border-radius: 3px;
-  background: #c8d7ec;
-  color: #334e74;
-  font-size: 11px;
-  white-space: nowrap;
-}
 .sign-out {
   justify-content: center;
   min-height: 32px;
@@ -267,7 +259,6 @@ code { overflow-wrap: anywhere; }
 .auth h1 { font-size: 22px; }
 .auth form > button { width: 100%; margin-top: 2px; }
 .auth-switch { margin-top: 14px; color: var(--muted); font-size: 13px; }
-.demo-help { margin-top: 14px; padding: 9px 10px; background: #eef3fa; color: #405575; border-radius: 4px; font-size: 12px; }
 
 @media (max-width: 850px) {
   .shell { display: block; }

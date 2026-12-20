@@ -6,20 +6,24 @@ export default function CommentSection({ postId, comments, activity }) {
   const [message, setMessage] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (!draft.trim()) return;
-    if (!activity.addComment(postId, draft)) {
-      setMessage('评论保存失败，请检查浏览器存储设置。');
+    try {
+      if (!await activity.addComment(postId, draft)) throw new Error('评论保存失败，请重试。');
+    } catch (error) {
+      setMessage(error.message);
       return;
     }
     setDraft('');
     setMessage('评论已发布。');
   }
 
-  function remove(id) {
-    if (!activity.removeComment(id)) {
-      setMessage('删除失败，请重试。');
+  async function remove(id) {
+    try {
+      if (!await activity.removeComment(id)) throw new Error('删除失败，请重试。');
+    } catch (error) {
+      setMessage(error.message);
       return;
     }
     setPendingDelete(null);

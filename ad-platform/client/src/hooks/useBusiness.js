@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { listBusiness, saveBusiness, deleteBusiness } from '../api/business.js';
-export function useBusiness(kind) {
+export function useBusiness(kind, role, from, to) {
   const [rows, setRows] = useState([]),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
   useEffect(() => {
     if (!kind) return;
     let active = true;
-    listBusiness(kind).then(r => {
+    listBusiness(kind, role, from, to).then(r => {
       if (active) setRows(r);
     }).catch(e => {
       if (active) setError(e.message);
@@ -17,12 +17,12 @@ export function useBusiness(kind) {
     return () => {
       active = false;
     };
-  }, [kind]);
-  async function act(body, remove = false) {
+  }, [kind, role, from, to]);
+  async function act(body, remove = false, action) {
     setError('');
     try {
-      if (remove) await deleteBusiness(kind, body.id);else await saveBusiness(kind, body);
-      setRows(await listBusiness(kind));
+      if (remove) await deleteBusiness(body.id);else await saveBusiness(kind, body, role, action);
+      setRows(await listBusiness(kind, role, from, to));
       return true;
     } catch (e) {
       setError(e.message);

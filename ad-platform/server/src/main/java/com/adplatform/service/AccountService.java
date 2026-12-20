@@ -1,6 +1,6 @@
 package com.adplatform.service;
 
-import static com.adplatform.exception.BusinessRules.require;
+import static com.adplatform.service.BusinessRules.require;
 
 import com.adplatform.dao.*;
 import com.adplatform.dto.Requests.*;
@@ -85,6 +85,9 @@ public class AccountService {
   }
 
   public Authentication authenticate(Login login) {
+    if (login.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+      throw new BadCredentialsException("Invalid credentials");
+    }
     return manager.authenticate(
       UsernamePasswordAuthenticationToken.unauthenticated(
         login.username(),

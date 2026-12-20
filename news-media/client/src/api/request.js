@@ -1,16 +1,30 @@
-import { mockRequest } from '../mock/handler.js';
-export const mockMode = import.meta.env.VITE_USE_MOCK !== 'false';
+
+let csrf;
+
 export async function request(path, options = {}) {
-  if (mockMode) return mockRequest(path, options);
-  const response = await fetch((import.meta.env.VITE_API_BASE_URL || '/api') + path, {
-    credentials: 'include',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers
-    },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body)
-  });
-  if (!response.ok) throw new Error('请求失败（' + response.status + '），请检查真实接口是否已实现');
-  return response.status === 204 ? null : response.json();
+  const method = options.method || 'GET';
+  const writes = !['GET', 'HEAD'].includes(method);
+  if (writes && !csrf) csrf = await request('/auth/csrf');
+
+  let response;
+  try {
+    response = await fetch((import.meta.env.VITE_API_BASE_URL || '/api') + path, {
+      method,
+      credentials: 'same-origin',
+      keepalive: options.keepalive,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(writes && csrf ? { [csrf.headerName]: csrf.token } : {}),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch {
+    throw new Error('无法连接服务器');
+  }
+  const payload = response.status === 204 ? null : await response.json().catch(() => null);
+  if ([401, 403].includes(response.status) || ['/auth/login', '/auth/logout', '/auth/register'].includes(path)) csrf = null;
+  if (!response.ok) throw Object.assign(new Error(payload?.message || '请求失败'), { status: response.status });
+  const value = payload?.code === 'SUCCESS' ? payload.data : payload;
+  if (path === '/auth/csrf') csrf = value;
+  return value;
 }

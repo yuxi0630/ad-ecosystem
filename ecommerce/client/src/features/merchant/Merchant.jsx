@@ -9,7 +9,7 @@ export default function Merchant() {
     data,
     act,
     error
-  } = useResource('products');
+  } = useResource('merchant/products');
   const categories = useResource('categories'),
     tags = useResource('tags'),
     submissions = useResource('submissions');
@@ -43,6 +43,7 @@ export default function Merchant() {
                     ...p,
                     status: p.status === 'ON_SHELF' ? 'OFF_SHELF' : 'ON_SHELF'
                   })}>{p.status === 'ON_SHELF' ? '下架' : '上架'}</button><button disabled={p.status !== 'ON_SHELF'} onClick={() => A({
+                    requestId: crypto.randomUUID(),
                     productId: p.id,
                     title: p.name,
                     description: p.description,
@@ -50,7 +51,7 @@ export default function Merchant() {
                     totalBudget: 1000,
                     billingType: 'CPC',
                     unitPrice: 1
-                  })}>创建广告</button><button className="secondary" onClick={() => R(p)}>删除</button></div></td></tr>)}</tbody></table></div>{!mine.length && <p>暂无商品</p>}<div className="pagination"><button disabled={current === 1} onClick={() => P(current - 1)}>上一页</button>{current}<button disabled={current * 6 >= mine.length} onClick={() => P(current + 1)}>下一页</button></div><small>下架 / 删除仅演示本地状态；正式停止推广通知待后端联调。</small></section>}{tab === 'taxonomy' && <div className="two-col">{[[categories, '商品分类'], [tags, '统一标签']].map(([resource, label]) => <section className="panel" key={label}><h2>{label}</h2><p>{resource.data?.join(' / ')}</p><form onSubmit={async e => {
+                  })}>创建广告</button><button className="secondary" onClick={() => R(p)}>删除</button></div></td></tr>)}</tbody></table></div>{!mine.length && <p>暂无商品</p>}<div className="pagination"><button disabled={current === 1} onClick={() => P(current - 1)}>上一页</button>{current}<button disabled={current * 6 >= mine.length} onClick={() => P(current + 1)}>下一页</button></div></section>}{tab === 'taxonomy' && <div className="two-col">{[[categories, '商品分类'], [tags, '统一标签']].map(([resource, label]) => <section className="panel" key={label}><h2>{label}</h2><p>{resource.data?.join(' / ')}</p><form onSubmit={async e => {
           e.preventDefault();
           const form = e.currentTarget;
           if (await resource.act({
@@ -61,12 +62,12 @@ export default function Merchant() {
           if (edit) {
             if (await act(edit)) {
               E(null);
-              N('商品已保存（Mock）');
+              N('商品已保存');
             }
           } else if (await submissions.act(ad)) {
             A(null);
             T('ads');
-            N('已生成演示提交记录，尚未请求真实广告平台');
+            N('广告已提交审核');
           }
         }}>{Object.entries(edit ? {
             name: '商品名称',
@@ -94,7 +95,7 @@ export default function Merchant() {
               })}>{tags.data?.map(t => <option key={t}>{t}</option>)}</select></label></> : <label>计费方式<select value={ad.billingType} onChange={e => A({
               ...ad,
               billingType: e.target.value
-            })}><option>CPC</option><option>CPM</option></select></label>}{(error || submissions.error) && <p role="alert">{error || submissions.error}</p>}<div className="actions"><button>保存{ad ? '并模拟提交' : ''}</button><button type="button" className="secondary" onClick={() => {
+            })}><option>CPC</option><option>CPM</option></select></label>}{(error || submissions.error) && <p role="alert">{error || submissions.error}</p>}<div className="actions"><button>保存{ad ? '并提交审核' : ''}</button><button type="button" className="secondary" onClick={() => {
               E(null);
               A(null);
             }}>取消</button></div></form></section></div>}{remove && <div className="overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="删除确认"><h2>删除 {remove.name}？</h2><button onClick={async () => {

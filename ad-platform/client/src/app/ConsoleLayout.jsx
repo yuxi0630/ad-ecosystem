@@ -65,7 +65,6 @@ export default function ConsoleLayout() {
         <header className="console-header">
           <div className="header-context">
             <span>{labels[user.role]}</span>
-            {import.meta.env.VITE_USE_MOCK !== "false" && <small className="environment-label">Mock 演示</small>}
           </div>
           <div className="header-account">
             <NavLink className="header-user" to="/account">{user.username}</NavLink>

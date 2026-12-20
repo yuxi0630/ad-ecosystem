@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getData } from '../api/business.js';
 
-export function useResource(path) {
+export function useResource(path, refreshKey) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
@@ -13,7 +13,7 @@ export function useResource(path) {
       if (active) setError(error.message);
     });
     return () => { active = false; };
-  }, [path]);
+  }, [path, refreshKey]);
 
   return { data, error };
 }

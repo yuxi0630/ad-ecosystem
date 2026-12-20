@@ -35,7 +35,7 @@ public class AdminMemberController {
     return service.detail(id);
   }
 
-  @PostMapping("/api/admin/members/{id}/reviews")
+  @PostMapping({"/api/admin/members/{id}/reviews", "/api/admin/members/{id}/audit"})
   public void review(
     @PathVariable long id,
     Principal p,

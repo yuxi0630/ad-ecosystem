@@ -37,13 +37,13 @@ function RequireMember({ auth, children }) {
 
 function Site({ auth }) {
   const activity = useActivity(auth.user);
-  const { reactions, toggle } = useReactions(auth.user?.id);
+  const { reactions, toggle, reactionError } = useReactions(auth.user?.id);
   const navigate = useNavigate();
   function reactToPost(id, kind) {
     if (auth.user) toggle(id, kind);
     else navigate('/login', { state: { from: '/posts/' + id } });
   }
-  return <><Header auth={auth} profile={activity.profile} /><main><Routes>
+  return <><Header auth={auth} profile={activity.profile} /><main>{reactionError && <p className="error" role="alert">{reactionError}</p>}<Routes>
     <Route path="/" element={<Feed activity={activity} reactions={reactions} toggle={reactToPost} />} /><Route path="/category/:category" element={<Category />} />
     <Route path="/posts/:id" element={<Feed detail activity={activity} reactions={reactions} toggle={reactToPost} />} />
     <Route path="/compose" element={<RequireMember auth={auth}><Compose activity={activity} /></RequireMember>} />

@@ -1,0 +1,139 @@
+CREATE TABLE IF NOT EXISTS users (
+    id BIGSERIAL PRIMARY KEY,
+    username VARCHAR(64) NOT NULL UNIQUE,
+    password_hash VARCHAR(100) NOT NULL,
+    nickname VARCHAR(80) NOT NULL,
+    role VARCHAR(16) NOT NULL CHECK (role IN ('CONSUMER','MERCHANT'))
+);
+CREATE TABLE IF NOT EXISTS merchants (
+    user_id BIGINT PRIMARY KEY REFERENCES users(id),
+    platform_site_id UUID UNIQUE
+);
+CREATE TABLE IF NOT EXISTS categories (
+    name VARCHAR(60) PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS tags (
+    name VARCHAR(60) PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS products (
+    id BIGSERIAL PRIMARY KEY,
+    merchant_id BIGINT NOT NULL REFERENCES merchants(user_id),
+    name VARCHAR(160) NOT NULL,
+    price NUMERIC(16,2) NOT NULL CHECK (price >= 0),
+    category VARCHAR(60) NOT NULL REFERENCES categories(name),
+    description TEXT NOT NULL,
+    image_url VARCHAR(1000) NOT NULL,
+    status VARCHAR(16) NOT NULL CHECK (status IN ('ON_SHELF','OFF_SHELF','DELETED')),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS products_status_category_idx ON products(status, category, id);
+CREATE INDEX IF NOT EXISTS products_owner_idx ON products(merchant_id, id);
+CREATE TABLE IF NOT EXISTS product_tags (
+    product_id BIGINT REFERENCES products(id),
+    tag VARCHAR(60) REFERENCES tags(name),
+    PRIMARY KEY (product_id, tag)
+);
+
+INSERT INTO categories(name) VALUES ('数码'), ('出行'), ('家居'), ('运动') ON CONFLICT DO NOTHING;
+INSERT INTO tags(name) VALUES ('设计'), ('日常'), ('轻量'), ('无线') ON CONFLICT DO NOTHING;
+
+
+ALTER TABLE products ADD COLUMN IF NOT EXISTS synced_version TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS ad_submissions (
+    id UUID PRIMARY KEY,
+    merchant_id BIGINT NOT NULL REFERENCES merchants(user_id),
+    product_id BIGINT NOT NULL REFERENCES products(id),
+    title VARCHAR(160) NOT NULL,
+    total_budget NUMERIC(14,2) NOT NULL CHECK(total_budget>0),
+    platform_ad_id BIGINT NOT NULL UNIQUE,
+    audit_status VARCHAR(16) NOT NULL CHECK(audit_status IN ('DRAFT','PENDING','APPROVED','REJECTED')),
+    reason VARCHAR(1000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ad_submissions_owner_idx ON ad_submissions(merchant_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS visitors (
+    id UUID PRIMARY KEY,
+    consent VARCHAR(8) NOT NULL CHECK(consent IN ('granted','denied')),
+    synced BOOLEAN NOT NULL DEFAULT false,
+    pending_revoke BOOLEAN NOT NULL DEFAULT false,
+    sync_state UUID,
+    return_path VARCHAR(2048),
+    state_expiry TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS browse_records (
+    event_id UUID PRIMARY KEY,
+    visitor_id UUID NOT NULL REFERENCES visitors(id),
+    product_id BIGINT NOT NULL REFERENCES products(id),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    reported_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS browse_pending_idx ON browse_records(occurred_at) WHERE reported_at IS NULL;
+
+-- Display-only shop catalog. Stable seed keys preserve existing products, edits and shelf status.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS login_enabled BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS seed_key VARCHAR(32);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS source_url VARCHAR(1000);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_credit VARCHAR(200);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_source_url VARCHAR(1000);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_license_url VARCHAR(1000);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS editorial_revision SMALLINT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS product_merchandising (
+    product_id BIGINT PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+    brand TEXT NOT NULL, shop_name TEXT NOT NULL,
+    list_price NUMERIC(16,2) NOT NULL CHECK (list_price >= 0),
+    sales_count INTEGER NOT NULL CHECK (sales_count >= 0),
+    stock INTEGER NOT NULL CHECK (stock >= 0),
+    specifications TEXT[] NOT NULL
+);
+CREATE TABLE IF NOT EXISTS product_reviews (
+    product_id BIGINT REFERENCES products(id) ON DELETE CASCADE,
+    review_no SMALLINT,
+    nickname TEXT NOT NULL,
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    body TEXT NOT NULL,
+    published_at DATE NOT NULL,
+    PRIMARY KEY (product_id, review_no)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS products_seed_key_idx ON products(seed_key);
+
+INSERT INTO users(username,password_hash,nickname,role,login_enabled)
+VALUES ('@qiwu-catalog','!disabled','栖物设计商店','MERCHANT',false)
+ON CONFLICT (username) DO NOTHING;
+INSERT INTO merchants(user_id)
+SELECT id FROM users WHERE username='@qiwu-catalog' AND NOT login_enabled
+ON CONFLICT (user_id) DO NOTHING;
+
+INSERT INTO tags(name) VALUES
+('主动降噪'),('通勤'),('阅读'),('手冲'),('透气'),('陶瓷'),('收纳')
+ON CONFLICT (name) DO NOTHING;
+
+WITH catalog(seed_key, name, price, category, description, image_url, tags) AS (
+    VALUES
+      ('qiwu-headphones','静听 · 无线降噪耳机',399.00,'数码',
+       '深灰色头戴式耳机，软质耳垫包覆耳廓，支持无线连接与主动降噪。通勤时可开启降噪，办公时可切换通透模式；包装含充电线和收纳袋。',
+       '/visuals/headphones-photo.jpg', ARRAY['无线','主动降噪','通勤']),
+      ('qiwu-backpack','远行 · 轻量通勤双肩包',259.00,'出行',
+       '橄榄石色哑光帆布，约 16 升容量。主仓带独立电脑夹层，可放常见 14 英寸笔记本；侧袋可收纳水杯或折叠伞。',
+       '/visuals/backpack-photo.jpg', ARRAY['轻量','通勤','收纳']),
+      ('qiwu-lamp','留白 · 调光桌面阅读灯',189.00,'家居',
+       '雾绿色金属灯罩，灯头角度可调，支持三档亮度。底座适合放在小书桌或床头柜上，随灯附电源线。',
+       '/visuals/lamp-photo.jpg', ARRAY['阅读','设计','日常']),
+      ('qiwu-sneakers','漫步 · 透气日常运动鞋',329.00,'运动',
+       '米白网面搭配灰色绒面拼接，鞋底采用带纹路的橡胶。偏日常步行和通勤场景，挑选尺码时可按平时运动鞋尺码参考。',
+       '/visuals/sneaker-photo.jpg', ARRAY['轻量','透气','日常']),
+      ('qiwu-mug','日常 · 260 mL 陶瓷咖啡杯',89.00,'家居',
+       '暖白釉面带细竖纹，宽杯把便于持握。约 260 毫升容量，适合一杯手冲或加奶咖啡，建议用柔软海绵手洗。',
+       '/visuals/cup-photo.jpg', ARRAY['手冲','陶瓷','日常'])
+), inserted AS (
+    INSERT INTO products(merchant_id,name,price,category,description,image_url,status,seed_key)
+    SELECT u.id,c.name,c.price,c.category,c.description,c.image_url,'ON_SHELF',c.seed_key
+    FROM catalog c CROSS JOIN users u
+    WHERE u.username='@qiwu-catalog' AND NOT u.login_enabled
+    ON CONFLICT (seed_key) DO NOTHING
+    RETURNING id, seed_key
+)
+INSERT INTO product_tags(product_id,tag)
+SELECT i.id, tag FROM inserted i JOIN catalog c USING(seed_key) CROSS JOIN unnest(c.tags) AS tag;

@@ -17,6 +17,8 @@
 .account-avatar { background: #f7e3d5; color: #9b421e; }
 .profile-link .avatar { width: 29px; height: 29px; font-size: 14px; }
 .profile-link:hover, .activity-text:hover, .profile-link[aria-current] { color: var(--accent); }
+.social-header .profile-link { color: var(--header-muted); }
+.social-header .profile-link:is(:hover, [aria-expanded="true"]) { color: var(--header-highlight); }
 .account-menu { position: relative; }
 .account-trigger { padding: 4px 0; background: transparent; color: var(--ink); }
 .account-trigger[aria-expanded="true"] { color: var(--accent); }
@@ -28,9 +30,9 @@
   right: 0;
   min-width: 150px;
   padding: 5px;
-  border: 1px solid #e6e8eb;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface-warm);
   box-shadow: 0 5px 16px #20242b12;
 }
 .account-menu-panel > :is(a, button) {
@@ -51,14 +53,14 @@
 .account-menu-panel [aria-current="page"] { color: var(--accent); }
 .account-menu-panel [aria-disabled="true"] { opacity: .65; cursor: wait; }
 .account-menu-panel p { padding: 4px 9px; color: var(--accent); font-size: 12px; overflow-wrap: anywhere; }
-.publish-link { padding: 6px 13px; border-radius: 6px; background: #be440f; color: white; }
-.publish-link:hover { background: #a83b10; }
+.publish-link { padding: 6px 13px; border-radius: 7px; background: #a9442d; color: #fff; font-weight: 650; }
+.publish-link:hover { background: #943925; }
 
 .comment-section {
   margin: 6px 0 8px 50px;
   padding: 13px;
   border-radius: 6px;
-  background: #f2f3f6;
+  background: var(--surface-muted);
 }
 
 .comment-section h3 { margin-bottom: 10px; font-size: 14px; }

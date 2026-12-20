@@ -1,0 +1,54 @@
+package com.ecommerce.service;
+
+import com.ecommerce.dao.*;
+import com.ecommerce.dao.BrowseDao.Pending;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+import org.slf4j.*;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class BrowseService {
+    private static final Logger LOG = LoggerFactory.getLogger(BrowseService.class);
+    private final BrowseDao dao;
+    private final VisitorService visitors;
+    private final ProductDao products;
+    private final PlatformClient platform;
+    public BrowseService(BrowseDao dao, VisitorService visitors, ProductDao products, PlatformClient platform) {
+        this.dao = dao;
+        this.visitors = visitors;
+        this.products = products;
+        this.platform = platform;
+    }
+
+    public void collect(UUID visitor, long productId, UUID eventId, OffsetDateTime time) {
+        if (visitors.personalized(visitor) == null || products.visible(productId) == null) return;
+        var now = OffsetDateTime.now();
+        if (time.isBefore(now.minusMinutes(5)) || time.isAfter(now.plusMinutes(5))) return;
+        var event = new Pending(eventId, visitor, productId, time);
+        if (dao.add(event)) send(event);
+    }
+
+    @Scheduled(fixedDelay = 5000)
+    public void flush() {
+        for (var event : dao.pending()) {
+            MDC.put("traceId", UUID.randomUUID().toString());
+            try { send(event); } finally { MDC.remove("traceId"); }
+        }
+    }
+
+    private void send(Pending event) {
+        if (visitors.personalized(event.visitorId()) == null) return;
+        try {
+            platform.call("POST", "/api/site/events/browse", event);
+            dao.success(event.eventId());
+            LOG.info("browse report event={} result=success", event.eventId());
+        } catch (ResponseStatusException e) {
+            dao.failure(event.eventId());
+            LOG.warn("browse report event={} status={}", event.eventId(), e.getStatusCode().value());
+        }
+    }
+}
+

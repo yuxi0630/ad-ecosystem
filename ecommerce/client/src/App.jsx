@@ -16,8 +16,8 @@ function Guard({ children, merchant = false }) {
 function Site() {
   return <><ShopHeader /><main><Routes>
     <Route path="/" element={<Catalog />} /><Route path="/products" element={<Catalog />} /><Route path="/products/:id" element={<Catalog detail />} />
-    <Route path="/login" element={<Account />} /><Route path="/register" element={<Account register />} /><Route path="/account" element={<Guard><Account profile /></Guard>} />
+    <Route path="/login" element={<Account key="login" />} /><Route path="/register" element={<Account key="register" register />} /><Route path="/account" element={<Guard><Account profile /></Guard>} />
     <Route path="/merchant" element={<Guard merchant><Merchant /></Guard>} /><Route path="*" element={<p>页面不存在 <Link to="/">返回首页</Link></p>} />
-  </Routes></main><footer className="shop-footer"><div className="shop-container"><Link to="/">栖物优选</Link><Link to="/products">浏览全部商品</Link></div></footer><Consent /></>;
+  </Routes></main><footer className="shop-footer"><div className="shop-container"><Link to="/">栖物优选</Link></div></footer><Consent /></>;
 }
 export default function App() { return <BrowserRouter><ShopProvider><Site /></ShopProvider></BrowserRouter>; }

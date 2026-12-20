@@ -1,3 +1,4 @@
+import { chargeDetails, interestDetail } from "../../api/business.js";
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useBusiness } from '../../hooks/useBusiness.js';
@@ -16,11 +17,7 @@ const fields = {
     title: '广告标题',
     description: '广告文案',
     productId: '商品标识',
-    siteId: '站点标识',
     imageUrl: '素材地址',
-    targetUrl: '商品链接',
-    category: '分类',
-    tags: '标签',
     billingType: ['计费方式', 'CPM', 'CPC'],
     unitPrice: '计费单价',
     totalBudget: '总预算',
@@ -38,7 +35,7 @@ const fields = {
 const statusColumns = {
   ads: [
     { key: 'auditStatus', title: '审核状态', options: { DRAFT: '草稿', PENDING: labels.PENDING, APPROVED: labels.APPROVED, REJECTED: labels.REJECTED } },
-    { key: 'deliveryStatus', title: '投放状态', options: { INACTIVE: '未投放', ACTIVE: '投放中', PAUSED: '已暂停' } },
+    { key: 'deliveryStatus', title: '投放状态', options: { INACTIVE: '未投放', ACTIVE: '投放中', PAUSED: '已暂停', FINISHED: '已结束', BUDGET_EXHAUSTED: '预算耗尽' } },
   ],
   slots: [{ key: 'status', title: '启用状态', options: { ACTIVE: labels.ACTIVE, DISABLED: labels.DISABLED } }],
   logs: [{ key: 'result', title: '操作结果', options: { 成功: '成功', 失败: '失败' } }],
@@ -51,12 +48,6 @@ export default function BusinessPage({
   const {
     user
   } = useAuth();
-  const {
-    rows,
-    error,
-    loading,
-    act
-  } = useBusiness(kind);
   const [query, Q] = useState(''),
     [selectedStatuses, setSelectedStatuses] = useState({}),
     [page, P] = useState(1),
@@ -65,7 +56,13 @@ export default function BusinessPage({
     [notice, N] = useState(''),
     [from, F] = useState(''),
     [to, T] = useState('');
-  const trend = useBusiness(kind === 'reports' ? 'trend' : null);
+  const {
+    rows,
+    error,
+    loading,
+    act
+  } = useBusiness(kind, user.role, kind === 'reports' ? from : undefined, kind === 'reports' ? to : undefined);
+  const trend = useBusiness(kind === 'reports' ? 'trend' : null, user.role, from, to);
   const admin = user.role === 'ADMIN';
   const columns = statusColumns[kind] || [];
   const filtered = rows.filter(row => {
@@ -77,32 +74,31 @@ export default function BusinessPage({
   });
   const pages = Math.max(1, Math.ceil(filtered.length / 6));
   const current = Math.min(page, pages);
-  async function run(r) {
-    if (await act(r)) {
+  async function run(r, action) {
+    if (await act(r, false, action)) {
       E(null);
-      N('演示操作已完成，仅更新本地 Mock 数据');
+      N('操作已完成');
     }
   }
   return <><div className="page-heading"><div><h1>{titles[kind]}</h1></div>{fields[kind] && (!admin || kind === 'slots') && <button onClick={() => E(kind === 'ads' ? {
         title: '',
         description: '',
-        siteId: 'SHOP_DEMO',
         productId: 1,
-        imageUrl: '/visuals/product.svg',
+        imageUrl: '',
         targetUrl: 'http://localhost:3001/products/1',
         category: '数码',
         tags: '设计',
         billingType: 'CPC',
         unitPrice: 1,
         totalBudget: 1000,
-        startTime: '2026-12-17',
-        endTime: '2027-01-17',
+        startTime: new Date().toISOString().slice(0, 10),
+        endTime: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
         auditStatus: 'DRAFT',
         deliveryStatus: 'INACTIVE',
         spentAmount: 0
       } : {
         title: '',
-        siteId: 'NEWS_DEMO',
+        siteId: '',
         format: '横幅',
         size: '1200×240',
         status: 'ACTIVE'
@@ -128,7 +124,7 @@ export default function BusinessPage({
       <label>开始日期<input type="date" value={from} onChange={event => { F(event.target.value); P(1); }} /></label>
       <label>结束日期<input type="date" value={to} onChange={event => { T(event.target.value); P(1); }} /></label>
     </div>
-    {kind === 'reports' && <section className="metrics">{['曝光', '点击', '消耗', '媒体收益'].map((t, i) => <div className="card" key={t}><small>{t} · 示例</small><h1>{filtered.reduce((n, r) => n + Number(r[['impressions', 'clicks', 'spend', 'revenue'][i]] || 0), 0).toLocaleString()}</h1></div>)}</section>}{kind === 'reports' && <section className="card"><h2>曝光趋势 · 固定演示样例</h2><div className="trend" role="img" aria-label="近五日示例曝光趋势">{trend.rows.map(r => <div key={r.date}><span style={{
+    {kind === 'reports' && <section className="metrics">{['曝光', '点击', '消耗', '媒体收益'].map((t, i) => <div className="card" key={t}><small>{t}</small><h1>{filtered.reduce((n, r) => n + Number(r[['impressions', 'clicks', 'spend', 'revenue'][i]] || 0), 0).toLocaleString()}</h1></div>)}</section>}{kind === 'reports' && <section className="card"><h2>曝光趋势</h2><div className="trend" role="img" aria-label="每日曝光趋势">{trend.rows.map(r => <div key={r.date}><span style={{
             height: Math.max(4, r.impressions / 80) + 'px'
           }} /><small>{r.date}</small><small>{r.impressions}</small></div>)}</div></section>}<section className="card business-list">
       <div className="table-wrap">
@@ -151,7 +147,18 @@ export default function BusinessPage({
                 </td>
               ))}
               <td className="business-operations">
-                <div className="actions"><button className="secondary" onClick={() => D(r)}>详情</button>{fields[kind] && (!admin || kind === 'slots') && <button className="secondary" onClick={() => E({
+                <div className="actions"><button className="secondary" onClick={async () => {
+                  if (!['interests', 'reports'].includes(kind)) return D(r);
+                  if (kind === 'reports') {
+                    try { D({ ...r, charges: await chargeDetails(r) }); }
+                    catch (error) { N(error.message); }
+                    return;
+                  }
+                  try {
+                    const item = await interestDetail(r.id);
+                    D({ ...r, sites: item.sites.join(' / '), history: JSON.stringify(item.profile.history), interests: JSON.stringify(item.profile.weights) });
+                  } catch (error) { N(error.message); }
+                }}>详情</button>{fields[kind] && (!admin || kind === 'slots') && <button className="secondary" onClick={() => E({
                   ...r
                 })}>编辑</button>}{kind === 'ads' && admin && r.auditStatus === 'PENDING' && <><button onClick={() => run({
                     ...r,
@@ -166,10 +173,10 @@ export default function BusinessPage({
                   } : {
                     auditStatus: 'PENDING'
                   })
-                })}>{r.auditStatus === 'APPROVED' ? r.deliveryStatus === 'ACTIVE' ? '暂停' : '启动投放' : '提交审核'}</button>}{kind === 'slots' && <button onClick={() => run({
+                }, r.auditStatus === 'APPROVED' ? 'delivery' : 'submit')}>{r.auditStatus === 'APPROVED' ? r.deliveryStatus === 'ACTIVE' ? '暂停' : '启动投放' : '提交审核'}</button>}{kind === 'slots' && <button onClick={() => run({
                   ...r,
                   status: r.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
-                })}>{r.status === 'ACTIVE' ? '停用' : '启用'}</button>}{kind === 'interests' && <button className="secondary" onClick={() => N('仅演示重新计算入口；真实兴趣权重将在后端实现，本次未进行算法计算')}>重新计算</button>}{kind === 'interests' && <button className="danger" onClick={() => D({
+                })}>{r.status === 'ACTIVE' ? '停用' : '启用'}</button>}{kind === 'interests' && <button className="secondary" onClick={() => run(r)}>重新计算</button>}{kind === 'interests' && <button className="danger" onClick={() => D({
                   ...r,
                   clear: true
                 })}>清除档案</button>}</div>
@@ -189,13 +196,18 @@ export default function BusinessPage({
     {edit && <div className="overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="编辑业务"><h2>{edit.id ? '编辑' : '新建'}{titles[kind]}</h2><form onSubmit={e => {
           e.preventDefault();
           run(edit);
-        }}>{Object.entries(fields[kind]).map(([k, label]) => <label key={k}>{Array.isArray(label) ? label[0] : label}{Array.isArray(label) ? <select value={edit[k]} onChange={e => E({
+        }}>{Object.entries(fields[kind]).filter(([key]) => key !== 'siteId' || admin).map(([k, label]) => <label key={k}>{Array.isArray(label) ? label[0] : label}{Array.isArray(label) ? <select value={k.endsWith('Time') ? (edit[k] || '').slice(0, 10) : edit[k]} onChange={e => E({
               ...edit,
               [k]: e.target.value
-            })}>{label.slice(1).map(v => <option key={v}>{v}</option>)}</select> : <input required type={['unitPrice', 'totalBudget', 'productId'].includes(k) ? 'number' : k.endsWith('Time') ? 'date' : 'text'} min={k === 'productId' ? 1 : 0.01} step="any" value={edit[k]} onChange={e => E({
+            })}>{label.slice(1).map(v => <option key={v}>{v}</option>)}</select> : <input required type={['unitPrice', 'totalBudget', 'productId'].includes(k) ? 'number' : k.endsWith('Time') ? 'date' : 'text'} min={k === 'productId' ? 1 : 0.01} step="any" value={k.endsWith('Time') ? (edit[k] || '').slice(0, 10) : edit[k]} onChange={e => E({
               ...edit,
               [k]: e.target.value
-            })} />}</label>)}{error && <p className="error">{error}</p>}<div className="actions"><button>保存</button><button type="button" className="secondary" onClick={() => E(null)}>取消</button></div></form></section></div>}{detail && <div className="overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="业务详情"><h2>{detail.title}</h2>{Object.entries(detail).filter(([k]) => !['reject', 'clear'].includes(k)).map(([k, v]) => <p key={k}><small>{k}</small>{String(v)}</p>)}{detail.reject && <form onSubmit={async e => {
+            })} />}</label>)}{error && <p className="error">{error}</p>}<div className="actions"><button>保存</button><button type="button" className="secondary" onClick={() => E(null)}>取消</button></div></form></section></div>}{detail && <div className="overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="业务详情"><h2>{detail.title}</h2>{Object.entries(detail).filter(([k]) => !['reject', 'clear', 'charges'].includes(k)).map(([k, v]) => <p key={k}><small>{k}</small>{String(v)}</p>)}{detail.charges && <section>
+          <h3>计费明细</h3>
+          {detail.charges.length ? <ul>{detail.charges.map(charge => <li key={charge.id}>
+            #{charge.id} · {charge.billingType} · ¥{charge.amount} · {charge.result === 'CHARGED' ? '已计费' : '预算不足'}
+          </li>)}</ul> : <p>暂无计费明细</p>}
+        </section>}{detail.reject && <form onSubmit={async e => {
           e.preventDefault();
           const reason = new FormData(e.currentTarget).get('reason');
           await run({
@@ -207,5 +219,5 @@ export default function BusinessPage({
           D(null);
         }}><label>驳回原因<textarea name="reason" required /></label><button>确认驳回</button></form>}{detail.clear && <button className="danger" onClick={async () => {
           if (await act(detail, true)) D(null);
-        }}>确认清除演示档案</button>}<button className="secondary" onClick={() => D(null)}>关闭</button></section></div>}</>;
+        }}>确认清除档案</button>}<button className="secondary" onClick={() => D(null)}>关闭</button></section></div>}</>;
 }

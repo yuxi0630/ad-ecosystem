@@ -1,47 +1,138 @@
-import { useState } from 'react';
+import { Fragment, useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useResource } from '../../hooks/useResource.js';
 import AdCard from '../advertising/AdCard.jsx';
+
+const pageSize = 10;
+const articleUrl = article => '/posts/' + article.id;
+const categoryUrl = category => '/?category=' + encodeURIComponent(category);
+const byPopularity = (a, b) => b.viewCount - a.viewCount;
+const byDate = (a, b) => b.publishedAt.localeCompare(a.publishedAt);
+
+function HotList({ articles, related }) {
+  if (!articles.length) return null;
+  return <section className="hot-list" aria-labelledby="hot-title">
+    <h2 id="hot-title">{related ? '相关阅读' : '阅读热榜'}</h2>
+    <ol>{articles.map((article, index) => <li key={article.id}>
+      <span className="hot-index" aria-hidden="true">{index + 1}</span>
+      <Link to={articleUrl(article)}>{article.title}</Link>
+    </li>)}</ol>
+  </section>;
+}
+
+function ArticleView({ id, articles }) {
+  const { data, error } = useResource('articles/' + id);
+  useEffect(() => { window.scrollTo(0, 0); }, [id]);
+  const article = data?.id === Number(id) ? data : null;
+  if (!article) return error
+    ? <p className="empty" role="alert">{error} <Link to="/">返回首页</Link></p>
+    : <p className="empty" role="status">正在加载正文…</p>;
+
+  const body = article.body?.trim() || '';
+  const content = body.startsWith(article.summary + ' ') ? body.slice(article.summary.length).trim() : body;
+  const [lead, ...paragraphs] = content.split(/\n+/).filter(Boolean);
+  const others = articles.filter(item => item.id !== article.id);
+  const related = others.filter(item => item.category === article.category);
+  const popular = others.filter(item => item.category !== article.category).sort(byPopularity);
+  const recommendations = [...related, ...popular].slice(0, 6);
+
+  return <div className="article-layout">
+    <article className="reading">
+      <nav className="breadcrumb" aria-label="当前位置">
+        <Link to="/">首页</Link><span aria-hidden="true">›</span><Link to={categoryUrl(article.category)}>{article.category}</Link>
+      </nav>
+      <h1>{article.title}</h1>
+      <div className="byline">
+        <strong>{article.author}</strong>
+        <time dateTime={article.publishedAt.replace(' ', 'T')}>{article.publishedAt}</time>
+        {article.viewCount != null && <span>{article.viewCount.toLocaleString('zh-CN')} 次阅读</span>}
+      </div>
+      <div className="article-body">
+        {(lead || article.summary) && <p>{lead || article.summary}</p>}
+        {article.cover && <figure><img src={article.cover} alt="" /><figcaption>资料图</figcaption></figure>}
+        {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+      </div>
+      <div className="article-footer">
+        {article.sourceName && <span>{article.sourceName.startsWith('澄明资讯·') ? '原创故事' : '来源'} · {article.sourceName.replace(/（模拟）$/, '')}</span>}
+        <Link to={categoryUrl(article.category)}>返回{article.category}频道 <span aria-hidden="true">→</span></Link>
+      </div>
+    </article>
+    <aside className="article-aside" aria-label="推荐资讯">
+      <HotList articles={recommendations} related />
+      <AdCard category={article.category} />
+    </aside>
+  </div>;
+}
+
+function NewsRow({ article }) {
+  return <article className="news-row">
+    <div className="news-row-copy">
+      <h2><Link to={articleUrl(article)}>{article.title}</Link></h2>
+      <p>{article.summary}</p>
+      <div className="row-meta">
+        <Link to={categoryUrl(article.category)}>{article.category}</Link>
+        <span>{article.author}</span>
+        <time dateTime={article.publishedAt.replace(' ', 'T')}>{article.publishedAt}</time>
+      </div>
+    </div>
+    {article.cover && <Link className="news-thumbnail" to={articleUrl(article)} aria-label={article.title} tabIndex={-1}>
+      <img src={article.cover} alt="" loading="lazy" />
+    </Link>}
+  </article>;
+}
+
 export default function Feed({ detail = false }) {
   const { data, error } = useResource('articles');
-  const { data: categories } = useResource('content-categories');
   const [params, setParams] = useSearchParams();
-  const [slide, setSlide] = useState(0);
   const { id } = useParams();
+  if (detail) return <ArticleView key={id} id={id} articles={data || []} />;
+  if (error) return <p role="alert">{error}</p>;
+  if (!data) return <p className="empty" role="status">正在加载资讯…</p>;
+
+  const query = (params.get('q') || '').trim();
+  const normalizedQuery = query.toLowerCase();
   const category = params.get('category') || '';
   const sort = params.get('sort') || 'new';
+  const rows = data.filter(article => (!category || article.category === category)
+    && [article.title, article.summary, article.body, article.category].join(' ').toLowerCase().includes(normalizedQuery));
+  rows.sort(sort === 'popular' ? byPopularity : sort === 'old' ? (a, b) => byDate(b, a) : byDate);
+
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.max(1, Math.min(pages, Math.floor(Number(params.get('page')) || 1)));
+  const popular = [...data].sort(byPopularity).slice(0, 8);
+
   function filter(key, value) {
     const next = new URLSearchParams(params);
-    if (value) next.set(key, value); else next.delete(key);
+    if (value) next.set(key, value);
+    else next.delete(key);
     if (key !== 'page') next.delete('page');
     setParams(next);
+    if (key === 'page') window.scrollTo(0, 0);
   }
-  if (error) return <p role="alert">{error}</p>;
-  if (!data) return <p className="empty">正在加载资讯…</p>;
-  const article = data.find(a => a.id === Number(id));
-  const rows = data.filter(a => (!category || a.category === category) && (a.title + a.summary).includes(params.get('q') || '')).sort((a, b) => sort === 'old' ? a.publishedAt.localeCompare(b.publishedAt) : b.publishedAt.localeCompare(a.publishedAt));
-  const pages = Math.max(1, Math.ceil(rows.length / 8));
-  const page = Math.max(1, Math.min(pages, Number(params.get('page')) || 1));
-  const featured = data.slice(0, 3);
-  const active = featured[slide % Math.max(1, featured.length)];
-  const home = !category && !params.get('q') && page === 1;
-  if (detail) return article ? <>
-    <div className="breadcrumb"><Link to="/">首页</Link> / <Link to={'/?category=' + encodeURIComponent(article.category)}>{article.category}</Link> / 正文</div>
-    <div className="article-layout"><article className="reading"><span className="article-kicker">{article.category}观察</span><h1>{article.title}</h1><p className="byline">作者：{article.author} | {article.publishedAt} | 来源：本站虚构样例</p><div className="article-summary">{article.summary}</div><img src={article.cover} alt={article.title} />{article.body.split('\n').map((p, i) => <p key={i}>{p}</p>)}</article>
-    <aside className="reading-aside"><h3 className="section-heading">延伸阅读</h3>{data.filter(a => a.id !== article.id).slice(0, 5).map(a => <Link className="related-link" key={a.id} to={'/posts/' + a.id}>{a.title}</Link>)}<AdCard /></aside></div><Link className="back-link" to="/">← 返回新闻首页</Link>
-  </> : <p className="empty">新闻不存在。<Link to="/">返回首页</Link></p>;
-  return <>
-    {home && active && <>
-      <section className="headline"><span>今日关注</span><h1><Link to={'/posts/' + active.id}>{active.title}</Link></h1><p>{active.summary}</p><div>{data.slice(3, 5).map(a => <Link key={a.id} to={'/posts/' + a.id}>{a.title}</Link>)}</div></section>
-      <section className="focus-layout" id="focus"><div className="news-carousel"><Link to={'/posts/' + active.id}><img src={active.cover} alt={active.title} /><div className="carousel-caption"><small>{active.category}</small><h2>{active.title}</h2></div></Link><div className="carousel-controls"><button aria-label="上一条焦点新闻" onClick={() => setSlide((slide + featured.length - 1) % featured.length)}>‹</button><div>{featured.map((a, i) => <button aria-label={'查看第' + (i + 1) + '条焦点新闻'} aria-pressed={slide === i} key={a.id} onClick={() => setSlide(i)}>{i + 1}</button>)}</div><button aria-label="下一条焦点新闻" onClick={() => setSlide((slide + 1) % featured.length)}>›</button></div></div>
-      <div className="focus-stories"><h2 className="section-heading">要闻速览 </h2>{data.slice(3, 8).map((a, i) => <Link key={a.id} to={'/posts/' + a.id} className="focus-story"><span>{String(i + 1).padStart(2, '0')}</span><div><h3>{a.title}</h3><small>{a.category} · {a.publishedAt.slice(0, 10)}</small></div></Link>)}</div></section>
-      <AdCard banner />
-    </>}
-    <div className="news-content-layout" id="latest"><section className="news-results"><div className="list-heading"><h2 className="section-heading">{params.get('q') ? '搜索结果' : category || '最新资讯'}</h2><select aria-label="发布时间排序" value={sort} onChange={e => filter('sort', e.target.value)}><option value="new">最新发布</option><option value="old">最早发布</option></select></div>
-      {params.get('q') && <p className="search-result">“{params.get('q')}” 的搜索结果：{rows.length} 条 <button onClick={() => { filter('q', ''); }}>清除搜索</button></p>}
-      <div className="news-list">{rows.slice((page - 1) * 8, page * 8).map(a => <article className="news-row" key={a.id}><Link className="news-thumbnail" to={'/posts/' + a.id}><img src={a.cover} alt={a.title} loading="lazy" /></Link><div><h2><Link to={'/posts/' + a.id}>{a.title}</Link></h2><p>{a.summary}</p><small><span>{a.category}</span> {a.author} | {a.publishedAt}</small></div></article>)}</div>
-      {!rows.length && <p className="empty">暂无相关新闻，请尝试其他分类或关键词。</p>}
-      <div className="pagination"><button disabled={page <= 1} onClick={() => filter('page', String(page - 1))}>上一页</button><span>{page} / {pages}</span><button disabled={page >= pages} onClick={() => filter('page', String(page + 1))}>下一页</button></div>
-    </section><aside className="reading-aside"><h2 className="section-heading">栏目精选</h2>{categories?.map(c => <section className="category-picks" key={c}><Link className="category-label" to={'/?category=' + encodeURIComponent(c)}>{c}<span>更多 ›</span></Link>{data.filter(a => a.category === c).slice(0, 2).map(a => <Link key={a.id} to={'/posts/' + a.id}>{a.title}</Link>)}</section>)}<AdCard /></aside></div>
-  </>;
+
+  return <div className="news-content-layout">
+    <section className="news-results" aria-labelledby="news-results-title">
+      <div className="list-heading">
+        <h1 id="news-results-title">{query ? '搜索结果' : category || '推荐阅读'}</h1>
+        <select aria-label="资讯排序" value={sort} onChange={event => filter('sort', event.target.value)}>
+          <option value="new">最新发布</option><option value="popular">阅读最多</option><option value="old">最早发布</option>
+        </select>
+      </div>
+      {query && <p className="search-result">“{query}” · {rows.length} 条资讯 <button onClick={() => filter('q', '')}>清除搜索</button></p>}
+      {rows.slice((page - 1) * pageSize, page * pageSize).map((article, index) => <Fragment key={article.id}>
+        <NewsRow article={article} />
+        {index === 2 && <AdCard banner category={category} />}
+      </Fragment>)}
+      {!rows.length && <p className="empty">没有找到相关新闻。</p>}
+      {pages > 1 && <nav className="pagination" aria-label="资讯分页">
+        <button disabled={page <= 1} onClick={() => filter('page', String(page - 1))}>上一页</button>
+        <span>{page} / {pages}</span>
+        <button disabled={page >= pages} onClick={() => filter('page', String(page + 1))}>下一页</button>
+      </nav>}
+    </section>
+    <aside className="news-aside" aria-label="热门资讯">
+      <HotList articles={popular} />
+      <AdCard category={category} />
+    </aside>
+  </div>;
 }

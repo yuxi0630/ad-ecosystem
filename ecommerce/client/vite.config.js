@@ -1,1 +1,14 @@
-import react from '@vitejs/plugin-react';import {defineConfig} from 'vite';export default defineConfig({cacheDir:".cache/vite",plugins:[react()],server:{port:3001,strictPort:true,proxy:{'/api':{target:'http://localhost:8081',changeOrigin:true}}}});
+import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  cacheDir: '.cache/vite',
+  plugins: [react()],
+  server: {
+    port: 3001,
+    strictPort: true,
+    fs: { allow: [fileURLToPath(new URL('../../', import.meta.url))] },
+    proxy: { '/api': { target: 'http://localhost:8081', changeOrigin: true } },
+  },
+});

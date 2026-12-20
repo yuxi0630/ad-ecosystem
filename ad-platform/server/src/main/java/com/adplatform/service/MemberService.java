@@ -1,6 +1,6 @@
 package com.adplatform.service;
 
-import static com.adplatform.exception.BusinessRules.require;
+import static com.adplatform.service.BusinessRules.require;
 
 import com.adplatform.dao.*;
 import com.adplatform.dto.Requests.*;
@@ -19,17 +19,23 @@ public class MemberService {
   private final AccountDao accounts;
   private final CredentialDao credentials;
   private final AccountService accountsService;
+  private final OperationLogService audit;
+  private final CredentialIssuer issuer;
 
   public MemberService(
     MemberDao dao,
     AccountDao accounts,
     CredentialDao credentials,
-    AccountService accountsService
+    AccountService accountsService,
+    OperationLogService audit,
+    CredentialIssuer issuer
   ) {
     this.dao = dao;
     this.accounts = accounts;
     this.credentials = credentials;
     this.accountsService = accountsService;
+    this.audit = audit;
+    this.issuer = issuer;
   }
 
   public Member own(String name) {
@@ -81,6 +87,7 @@ public class MemberService {
       "仅被驳回的申请可修改并重新提交"
     );
     dao.resubmit(id, a);
+    audit.success("MEMBERS", "RESUBMIT", id);
   }
 
   @Transactional
@@ -98,12 +105,19 @@ public class MemberService {
       r.result(),
       "REJECTED".equals(r.result()) ? r.reason() : null
     );
+    if ("APPROVED".equals(r.result()) && "ACTIVE".equals(m.status())
+        && "ACTIVE".equals(accounts.account(m.accountId()).status())) {
+      issuer.issue(id);
+      audit.success("CREDENTIALS", "ISSUE", id);
+    }
+    audit.success("MEMBERS", "REVIEW_" + r.result(), id);
   }
 
   @Transactional
   public void status(long id, String status) {
     member(id, true);
     dao.status(id, status);
+    audit.success("MEMBERS", "MEMBER_" + status, id);
     if ("DISABLED".equals(status)) credentials.revoke(id);
   }
 
@@ -111,6 +125,7 @@ public class MemberService {
   public void accountStatus(long id, String status) {
     var m = member(id, true);
     accounts.accountStatus(m.accountId(), status);
+    audit.success("MEMBERS", "ACCOUNT_" + status, id);
     if ("DISABLED".equals(status)) credentials.revoke(id);
   }
 

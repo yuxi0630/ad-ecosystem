@@ -32,13 +32,19 @@ export default function Compose({ activity }) {
     reader.readAsDataURL(file);
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const category = new FormData(event.currentTarget).get('category');
     if (reading || !categories?.includes(category)) return;
-    const id = activity.publishPost(text, category, image);
+    let id;
+    try {
+      id = await activity.publishPost(text, category, image);
+    } catch (error) {
+      setMessage(error.message);
+      return;
+    }
     if (!id) {
-      setMessage('动态保存失败，请检查浏览器存储空间。');
+      setMessage('动态保存失败，请重试。');
       return;
     }
     setText('');
@@ -53,7 +59,7 @@ export default function Compose({ activity }) {
       <BackLink />
       <form className="compose-form" onSubmit={submit} aria-label="发布动态">
         <h1>发布动态</h1>
-        <p className="compose-author">以 {activity.profile.name} 的身份发布 · 本机演示</p>
+        <p className="compose-author">以 {activity.profile.name} 的身份发布</p>
         <div className="compose-entry">
           <span className="avatar account-avatar" aria-hidden="true">{Array.from(activity.profile.name)[0]}</span>
           <textarea aria-label="正文" value={text} onChange={e => setText(e.target.value)} rows={6} maxLength={500} required placeholder="有什么新鲜事？" />

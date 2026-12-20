@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
   private final AccountService service;
+  private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AuthController.class);
 
   public AuthController(AccountService service) {
     this.service = service;
@@ -51,6 +52,7 @@ public class AuthController {
     SecurityContextHolder.setContext(context);
     new HttpSessionSecurityContextRepository().saveContext(context, q, s);
     new HttpSessionCsrfTokenRepository().saveToken(null, q, s);
+    LOG.info("authentication result=success");
     return service.user(auth.getName());
   }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { mockMode } from '../../api/request.js';
+import BackLink from '../../components/BackLink.jsx';
 
 export default function AuthPage({ auth, register = false }) {
   const [busy, setBusy] = useState(false);
@@ -37,6 +37,7 @@ export default function AuthPage({ auth, register = false }) {
 
   return (
     <section className="auth-page" aria-labelledby="auth-title">
+      <BackLink />
       <h1 id="auth-title">{label}拾光</h1>
       <form className="auth-form" onSubmit={submit}>
         <label>用户名<input name="username" autoComplete="username" required maxLength={24} /></label>
@@ -47,7 +48,6 @@ export default function AuthPage({ auth, register = false }) {
         <button className="activity-primary" disabled={busy || auth.loading}>{busy ? '处理中…' : label}</button>
       </form>
       <p className="auth-switch">{register ? '已有账号？' : '还没有账号？'}<Link to={register ? '/login' : '/register'} state={location.state}>{register ? '去登录' : '去注册'}</Link></p>
-      {mockMode && <p className="auth-note">{register ? '请设置仅用于本机演示的密码。' : '演示账号 demo，密码 demo123。'}</p>}
     </section>
   );
 }

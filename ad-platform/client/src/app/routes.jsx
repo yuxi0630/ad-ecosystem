@@ -1,3 +1,4 @@
+import OperationLogs from "../features/campaigns/OperationLogs.jsx";
 import BusinessPage from "../features/campaigns/BusinessPage.jsx";
 import { Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth.js";
@@ -47,7 +48,7 @@ export default function AppRoutes() {
 <Route path="interests" element={<BusinessPage key="interests" kind="interests" />} />
 <Route path="reports" element={<BusinessPage key="reports" kind="reports" />} />
 <Route path="settlements" element={<BusinessPage key="settlements" kind="settlements" />} />
-<Route path="logs" element={<BusinessPage key="logs" kind="logs" />} /><Route path="*" element={<NotFound />} />
+<Route path="logs" element={<OperationLogs />} /><Route path="*" element={<NotFound />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={["ADVERTISER"]} />}>

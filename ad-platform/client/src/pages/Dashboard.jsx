@@ -9,7 +9,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const publisher = user.role === 'PUBLISHER';
   const kind = publisher ? 'slots' : 'ads';
-  const { rows, error, loading } = useBusiness(kind);
+  const { rows, error, loading } = useBusiness(kind, user.role);
   const pending = rows.filter(row => row.auditStatus === 'PENDING');
   const active = rows.filter(row => publisher ? row.status === 'ACTIVE' : row.deliveryStatus === 'ACTIVE');
   const reviewQueue = user.role === 'ADMIN' && pending.length > 0;

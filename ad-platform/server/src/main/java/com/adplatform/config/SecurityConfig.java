@@ -1,21 +1,18 @@
 package com.adplatform.config;
 
+import com.adplatform.interceptor.RequestLoggingInterceptor;
+
 import com.adplatform.dao.AccountDao;
-import com.adplatform.service.MemberService;
-import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import org.springframework.context.annotation.*;
 import org.springframework.security.authentication.*;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.*;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.*;
-import org.springframework.security.web.context.SecurityContextHolderFilter;
-import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 public class SecurityConfig {
@@ -49,37 +46,14 @@ public class SecurityConfig {
   }
 
   @Bean
-  SecurityFilterChain security(
-    HttpSecurity http,
-    AccountDao dao,
-    MemberService service
-  ) throws Exception {
+  SecurityFilterChain security(HttpSecurity http) throws Exception {
     http
-      .authorizeHttpRequests(a ->
-        a
-          .requestMatchers(
-            "/api/auth/csrf",
-            "/api/auth/login",
-            "/api/auth/register"
-          )
-          .permitAll()
-          .requestMatchers("/api/admin/**")
-          .hasRole("ADMIN")
-          .requestMatchers("/api/member/**")
-          .hasAnyRole("ADVERTISER", "PUBLISHER")
-          .requestMatchers("/api/**")
-          .authenticated()
-          .anyRequest()
-          .denyAll()
-      )
+      .csrf(c -> c.ignoringRequestMatchers("/api/site/**", "/api/events/browse", "/api/events/impression", "/api/events/click", "/api/ads/request"))
+      .authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
       .exceptionHandling(e ->
         e
-          .authenticationEntryPoint((q, s, x) ->
-            error(s, 401, "请登录或会话已失效")
-          )
-          .accessDeniedHandler((q, s, x) ->
-            error(s, 403, "无权限或 CSRF 令牌已失效，请刷新重试")
-          )
+          .authenticationEntryPoint((q, s, x) -> rejectBeforeMvc(q, s, 401, "请登录或会话已失效"))
+          .accessDeniedHandler((q, s, x) -> rejectBeforeMvc(q, s, 403, "无权限或 CSRF 令牌已失效，请刷新重试"))
       )
       .logout(l ->
         l
@@ -87,43 +61,19 @@ public class SecurityConfig {
           .invalidateHttpSession(true)
           .clearAuthentication(true)
           .deleteCookies("AD_PLATFORM_SESSION")
-          .logoutSuccessHandler((q, s, a) -> s.setStatus(204))
+          .logoutSuccessHandler((q, s, a) -> {
+                    RequestLoggingInterceptor.logBeforeMvc(q, s, 204);
+                    s.setStatus(204);
+                })
       )
       .requestCache(c -> c.disable());
-    http.addFilterAfter(
-      new OncePerRequestFilter() {
-        protected void doFilterInternal(
-          HttpServletRequest q,
-          HttpServletResponse s,
-          FilterChain chain
-        ) throws ServletException, IOException {
-          var auth = SecurityContextHolder.getContext().getAuthentication();
-          if (
-            auth != null &&
-            auth.isAuthenticated() &&
-            !"anonymousUser".equals(auth.getName())
-          ) {
-            var account = dao.account(auth.getName());
-            if (account == null || !"ACTIVE".equals(account.status())) {
-              if (q.getSession(false) != null) q.getSession(false).invalidate();
-              SecurityContextHolder.clearContext();
-              error(s, 401, "账号已停用或会话失效");
-              return;
-            }
-            if (
-              q.getRequestURI().startsWith("/api/business/") &&
-              !service.eligible(auth.getName())
-            ) {
-              error(s, 403, "会员尚未审核通过或已停用");
-              return;
-            }
-          }
-          chain.doFilter(q, s);
-        }
-      },
-      SecurityContextHolderFilter.class
-    );
     return http.build();
+  }
+
+  private static void rejectBeforeMvc(HttpServletRequest request, HttpServletResponse response, int status, String message)
+      throws IOException {
+    RequestLoggingInterceptor.logBeforeMvc(request, response, status);
+    error(response, status, message);
   }
 
   public static void error(
@@ -133,6 +83,7 @@ public class SecurityConfig {
   ) throws IOException {
     s.setStatus(status);
     s.setContentType("application/json;charset=UTF-8");
-    s.getWriter().write("{\"message\":\"" + message + "\"}");
+    String code = status == 401 ? "UNAUTHORIZED" : "FORBIDDEN";
+    s.getWriter().write("{\"code\":\"" + code + "\",\"message\":\"" + message + "\",\"data\":null}");
   }
 }

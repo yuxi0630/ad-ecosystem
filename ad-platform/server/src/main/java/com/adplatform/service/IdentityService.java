@@ -1,0 +1,68 @@
+package com.adplatform.service;
+
+import com.adplatform.dao.IdentityDao;
+import com.adplatform.model.SignedSite;
+import java.net.URI;
+import java.util.UUID;
+import org.slf4j.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class IdentityService {
+    private static final Logger LOG = LoggerFactory.getLogger(IdentityService.class);
+    private final IdentityDao dao;
+    public IdentityService(IdentityDao dao) { this.dao = dao; }
+
+    @Transactional
+    public UUID start(SignedSite site, UUID localVisitor, UUID state) {
+        URI origin = URI.create(site.websiteUrl());
+        if (origin.getHost() == null || origin.getUserInfo() != null
+                || !("https".equalsIgnoreCase(origin.getScheme()) || "http".equalsIgnoreCase(origin.getScheme()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "媒体站点地址未登记");
+        }
+        UUID id = UUID.randomUUID();
+        dao.start(new IdentityDao.SyncTicket(id, site.siteId(), localVisitor, state,
+            origin.resolve("/api/identity/callback").toString()));
+        return id;
+    }
+
+    public record SyncRedirect(UUID visitor, URI callback) {}
+
+    @Transactional
+    public SyncRedirect browser(UUID ticket, UUID cookie) {
+        UUID visitor = cookie;
+        if (!dao.hasVisitor(visitor)) {
+            visitor = UUID.randomUUID();
+            dao.createVisitor(visitor);
+        }
+        UUID code = UUID.randomUUID();
+        var redirect = dao.bindBrowser(ticket, visitor, code);
+        if (redirect == null) {
+            LOG.warn("cookie synchronization result=rejected");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "同步凭证无效或已过期");
+        }
+        return new SyncRedirect(visitor,
+            URI.create(redirect.callback() + "?code=" + code + "&state=" + redirect.state()));
+    }
+
+    @Transactional
+    public void claim(SignedSite site, UUID visitor, UUID state, UUID code) {
+        UUID platformVisitor = dao.consume(site.siteId(), code, state, visitor);
+        if (platformVisitor == null || !dao.lockAuthorized(platformVisitor)) {
+            LOG.warn("cookie synchronization claim=rejected site={}", site.siteId());
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "无法完成访客同步");
+        }
+        dao.associate(site.siteId(), visitor, platformVisitor);
+        LOG.info("cookie synchronization result=success site={}", site.siteId());
+    }
+
+    @Transactional
+    public void revoke(SignedSite site, UUID visitor) {
+        dao.revoke(site.siteId(), visitor);
+        LOG.info("visitor consent result=withdrawn site={}", site.siteId());
+    }
+}
+

@@ -16,13 +16,13 @@ public class MemberController {
     this.service = service;
   }
 
-  @GetMapping("/api/member/me")
+  @GetMapping({"/api/member/me", "/api/members/me"})
   public Map<String, Object> own(Principal p) {
     var m = service.own(p.getName());
     return service.detail(m.id());
   }
 
-  @PutMapping("/api/member/me")
+  @PutMapping({"/api/member/me", "/api/members/me"})
   public void edit(Principal p, @Valid @RequestBody Application a) {
     service.resubmit(p.getName(), a);
   }
