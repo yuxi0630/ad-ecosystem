@@ -158,15 +158,16 @@ WITH catalog(seed_key,name,price,category,description,image_url,legacy_name,lega
 INSERT INTO product_tags(product_id,tag)
 SELECT id,category FROM inserted ON CONFLICT DO NOTHING;
 
-UPDATE products SET image_url=mapping.photo
+UPDATE products p SET image_url=mapping.photo
 FROM (VALUES
 ('/visuals/headphones-photo.jpg','/editorial/headphones.jpg'),
 ('/visuals/backpack-photo.jpg','/editorial/backpack.jpg'),
 ('/visuals/lamp-photo.jpg','/editorial/lamp.jpg'),
 ('/visuals/sneaker-photo.jpg','/editorial/sneakers.jpg'),
 ('/visuals/cup-photo.jpg','/editorial/mug.jpg')
-) AS mapping(original,photo)
-WHERE products.image_url=mapping.original AND products.seed_key IN ('qiwu-headphones','qiwu-backpack','qiwu-lamp','qiwu-sneakers','qiwu-mug');
+) AS mapping(original,photo), users u
+WHERE p.merchant_id=u.id AND u.username='@qiwu-catalog' AND NOT u.login_enabled
+    AND p.image_url=mapping.original AND p.seed_key IN ('qiwu-headphones','qiwu-backpack','qiwu-lamp','qiwu-sneakers','qiwu-mug');
 
 -- Reuse existing catalog slots for the matched products.
 WITH catalog(legacy_key,target_key,name,price,old_price,description,image_url,source_url,photo_source_url) AS (VALUES
@@ -798,6 +799,7 @@ SELECT DISTINCT unnest(labels) FROM catalog_profiles_stage ON CONFLICT DO NOTHIN
 INSERT INTO product_tags(product_id,tag)
 SELECT p.id, label
 FROM product_merchandising m JOIN products p ON p.id=m.product_id
+JOIN users u ON u.id=p.merchant_id AND u.username='@qiwu-catalog' AND NOT u.login_enabled
 JOIN catalog_profiles_stage f ON f.category=p.category CROSS JOIN LATERAL unnest(f.labels) AS x(label)
 ON CONFLICT DO NOTHING;
 
@@ -815,6 +817,7 @@ DROP TABLE catalog_profiles_stage;
 
 CREATE TEMP TABLE catalog_subject_tags_stage ON COMMIT PRESERVE ROWS AS
 SELECT p.id, rules.tag FROM product_merchandising m JOIN products p ON p.id=m.product_id
+JOIN users u ON u.id=p.merchant_id AND u.username='@qiwu-catalog' AND NOT u.login_enabled
 JOIN (VALUES
     ('苹果', '苹果'),
     ('浆果', '草莓'),

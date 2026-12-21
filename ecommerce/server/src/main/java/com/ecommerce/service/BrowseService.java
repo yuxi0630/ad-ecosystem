@@ -23,11 +23,11 @@ public class BrowseService {
         this.platform = platform;
     }
 
-    public void collect(UUID visitor, long productId, UUID eventId, OffsetDateTime time) {
+    public void collect(UUID visitor, long productId, UUID eventId, OffsetDateTime time, UUID account) {
         if (visitors.personalized(visitor) == null || products.visible(productId) == null) return;
         var now = OffsetDateTime.now();
         if (time.isBefore(now.minusMinutes(5)) || time.isAfter(now.plusMinutes(5))) return;
-        var event = new Pending(eventId, visitor, productId, time);
+        var event = new Pending(eventId, visitor, productId, time, account);
         if (dao.add(event)) send(event);
     }
 

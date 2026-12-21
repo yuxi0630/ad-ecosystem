@@ -25,8 +25,6 @@ public final class Responses {
     result.put("member_type", value.memberType());
     result.put("website_name", value.websiteName());
     result.put("website_url", value.websiteUrl());
-    result.put("contact_name", value.contactName());
-    result.put("contact_info", value.contactInfo());
     result.put("review_status", value.reviewStatus());
     result.put("status", value.status());
     result.put("rejection_reason", value.rejectionReason());

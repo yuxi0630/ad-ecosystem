@@ -5,7 +5,6 @@ import com.adplatform.service.*;
 import jakarta.servlet.http.*;
 import jakarta.validation.constraints.*;
 import java.io.IOException;
-import java.security.Principal;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -14,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 public class DeliveryController {
     public record AdRequest(@NotBlank @Pattern(regexp = "banner|sidebar|feed") String slot,
-                            @Size(max = 60) String contextCategory, UUID visitorId) {}
+                            @Size(max = 60) String contextCategory, UUID visitorId, UUID accountSubject) {}
     private final SiteRequest requests;
     private final RecommendationService recommendations;
     private final SlotService slots;
@@ -29,7 +28,8 @@ public class DeliveryController {
     public ApiResult<?> request(HttpServletRequest request, HttpServletResponse response) throws IOException {
         var verified = requests.read(request, response, AdRequest.class);
         var input = verified.input();
-        return ApiResult.success(recommendations.request(verified.site(), input.slot(), input.contextCategory(), input.visitorId()));
+        return ApiResult.success(recommendations.request(verified.site(), input.slot(), input.contextCategory(),
+            input.visitorId(), input.accountSubject()));
     }
 
     @GetMapping("/ad-slots")

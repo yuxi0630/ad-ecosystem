@@ -2,6 +2,7 @@ package com.socialmedia.controller;
 
 import com.socialmedia.dto.*;
 import com.socialmedia.model.SocialModels.User;
+import com.socialmedia.service.AccountContactPublisher;
 import com.socialmedia.service.SocialService;
 import jakarta.servlet.http.*;
 import jakarta.validation.Valid;
@@ -19,7 +20,11 @@ public class SocialController {
     public record Session(User user) {}
     private static final Logger LOG = LoggerFactory.getLogger(SocialController.class);
     private final SocialService service;
-    public SocialController(SocialService service) { this.service = service; }
+    private final AccountContactPublisher contacts;
+    public SocialController(SocialService service, AccountContactPublisher contacts) {
+        this.service = service;
+        this.contacts = contacts;
+    }
 
     @GetMapping("/auth/session")
     public ApiResult<Session> session(Principal user) {
@@ -37,7 +42,9 @@ public class SocialController {
     public ApiResult<Session> register(@Valid @RequestBody SocialInput.Registration input,
                                       HttpServletRequest request,HttpServletResponse response) {
         service.register(input);
-        return authenticate(input.username(),input.password(),request,response);
+        var session = authenticate(input.username(),input.password(),request,response);
+        contacts.publishFor(session.data().user().username());
+        return session;
     }
 
     @PostMapping("/profile")
@@ -101,4 +108,3 @@ public class SocialController {
         return ApiResult.success(new Session(service.require(authentication.getName())));
     }
 }
-

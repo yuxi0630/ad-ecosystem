@@ -1,10 +1,11 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link, useParams, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Profile from './features/profile/Profile.jsx';
 import { useActivity } from './hooks/useActivity.js';
 import { useReactions } from './hooks/useReactions.js';
 import Compose from './features/content/Compose.jsx';
 import Feed from './features/content/Feed.jsx';
-import Consent from './components/Consent.jsx';
+import { advertising } from './api/advertising.js';
 import Icon from './components/Icon.jsx';
 import AuthPage from './features/auth/AuthPage.jsx';
 import AccountMenu from './features/auth/AccountMenu.jsx';
@@ -32,7 +33,8 @@ function Header({ auth, profile }) {
 function RequireMember({ auth, children }) {
   const { pathname, search } = useLocation();
   if (auth.loading) return <p className="empty">正在确认登录状态…</p>;
-  return auth.user ? children : <Navigate replace to="/login" state={{ from: pathname + search }} />;
+  return auth.user ? children : <Navigate replace to="/login"
+    state={{ from: pathname + search }} />;
 }
 
 function Site({ auth }) {
@@ -51,10 +53,11 @@ function Site({ auth }) {
     <Route path="/login" element={<AuthPage key="login" auth={auth} />} />
     <Route path="/register" element={<AuthPage key="register" auth={auth} register />} />
     <Route path="*" element={<section className="empty">页面不存在，<Link to="/">返回首页</Link></section>} />
-  </Routes></main><Consent /></>;
+  </Routes></main></>;
 }
 
 export default function App() {
+  useEffect(() => { advertising.initializePersonalization(); }, []);
   const auth = useAuth();
   return <BrowserRouter><Site key={auth.user?.id || 'guest'} auth={auth} /></BrowserRouter>;
 }

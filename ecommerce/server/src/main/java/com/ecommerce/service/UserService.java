@@ -43,8 +43,11 @@ public class UserService {
         if (input.password().getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "密码最多 72 字节");
         }
-        long id = dao.insert(input.username(), encoder.encode(input.password()), input.role());
-        if (input.role().equals("MERCHANT")) dao.addMerchant(id);
+        if (UserDao.OPERATOR_USERNAME.equalsIgnoreCase(input.username())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该用户名不可注册");
+        }
+        Long id = dao.insertConsumer(input.username(), encoder.encode(input.password()), input.contact());
+        if (id == null) throw new ResponseStatusException(HttpStatus.CONFLICT, input.contact().duplicateMessage());
     }
 
     @Transactional

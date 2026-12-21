@@ -5,6 +5,13 @@ CREATE TABLE IF NOT EXISTS users (
     nickname VARCHAR(80) NOT NULL,
     role VARCHAR(16) NOT NULL CHECK (role IN ('CONSUMER','MERCHANT'))
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ad_subject UUID NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_channel VARCHAR(5) CHECK (registration_channel IN ('email','phone'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_recipient VARCHAR(254);
+CREATE UNIQUE INDEX IF NOT EXISTS users_registration_contact_idx ON users(registration_channel,registration_recipient);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_contact_published BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS users_pending_ad_contact_idx ON users(id)
+    WHERE registration_recipient IS NOT NULL AND NOT registration_contact_published;
 CREATE TABLE IF NOT EXISTS merchants (
     user_id BIGINT PRIMARY KEY REFERENCES users(id),
     platform_site_id UUID UNIQUE
@@ -80,6 +87,7 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_source_url VARCHAR(1000);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_license_url VARCHAR(1000);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS editorial_revision SMALLINT NOT NULL DEFAULT 0;
 
+ALTER TABLE browse_records ADD COLUMN IF NOT EXISTS account_subject UUID;
 CREATE TABLE IF NOT EXISTS product_merchandising (
     product_id BIGINT PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
     brand TEXT NOT NULL, shop_name TEXT NOT NULL,

@@ -24,7 +24,7 @@ public class CatalogSyncService {
 
     public CatalogSyncService(ProductDao products, PlatformClient platform,
                               @Value("${SITE_PUBLIC_URL:http://localhost:3001}") URI publicUrl,
-                              @Value("${ECOMMERCE_LINKED_MERCHANT:}") String linkedMerchant) {
+                              @Value("${ECOMMERCE_LINKED_MERCHANT:ecommerce}") String linkedMerchant) {
         this.products = products;
         this.platform = platform;
         this.publicUrl = publicUrl;

@@ -63,5 +63,6 @@ public class IdentityController {
         service.revoke(verified.site(), verified.input().visitorId());
         return ApiResult.success(null);
     }
+
 }
 

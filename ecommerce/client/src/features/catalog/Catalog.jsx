@@ -3,15 +3,14 @@ import { advertising } from '../../api/advertising.js';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useResource } from '../../hooks/useResource.js';
 import ProductCard from './ProductCard.jsx';
+import FeaturedCarousel from './FeaturedCarousel.jsx';
 import { orderCategories } from './categoryOrder.js';
 
 const pageSize = 8;
 const categoryUrl = category => '/products?category=' + encodeURIComponent(category);
-const productUrl = product => '/products/' + product.id;
 const price = product => Number(product.price).toFixed(2);
 
 function StorefrontHome({ products, categories }) {
-  const [slide, setSlide] = useState(0);
   const [allCategories, setAllCategories] = useState(false);
   const productByName = new Map();
   for (const product of products) {
@@ -25,30 +24,10 @@ function StorefrontHome({ products, categories }) {
   const featuredGoods = [...new Set([...featuredByCategory.values(), ...uniqueProducts])].slice(0, 10);
   const highlights = featuredGoods.slice(0, 3);
   const visibleCategories = allCategories ? categories : categories?.slice(0, 4);
-  const current = highlights.length ? slide % highlights.length : 0;
-  const featured = highlights[current];
 
   return <>
     <section className={allCategories ? 'mall-hero categories-expanded' : 'mall-hero'} aria-label="推荐和分类">
-      <div className="hero-banner">
-        {featured ? <>
-          <div className="banner-copy">
-            <Link className="recommendation-label" to={categoryUrl(featured.category)}>{featured.category}精选</Link>
-            <h1>{featured.name.split(' · ').pop()}</h1>
-            <p className="banner-description">{featured.description}</p>
-            <span className="banner-price">¥ {price(featured)}</span>
-            <Link className="browse-button" to={productUrl(featured)}>查看商品 <span aria-hidden="true">→</span></Link>
-          </div>
-          <Link className="banner-product" to={productUrl(featured)} aria-label={'查看' + featured.name}>
-            <img src={featured.imageUrl} alt={featured.name} fetchPriority="high" />
-          </Link>
-          {highlights.length > 1 && <div className="banner-controls" aria-label="推荐商品切换">
-            <button type="button" aria-label="上一件推荐商品" onClick={() => setSlide((current + highlights.length - 1) % highlights.length)}>‹</button>
-            <span aria-live="polite">{current + 1} / {highlights.length}</span>
-            <button type="button" aria-label="下一件推荐商品" onClick={() => setSlide((current + 1) % highlights.length)}>›</button>
-          </div>}
-        </> : <h1 className="empty">暂无推荐商品</h1>}
-      </div>
+      <FeaturedCarousel products={highlights} />
       {categories?.length > 0 && <nav className="category-menu" aria-label="商品分类">
         <h2>按分类选购</h2>
         {visibleCategories.map(category => {

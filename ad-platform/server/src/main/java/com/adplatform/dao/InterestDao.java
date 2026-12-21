@@ -11,11 +11,11 @@ public class InterestDao {
     private final JdbcTemplate db;
     public InterestDao(JdbcTemplate db) { this.db = db; }
 
-    public boolean insert(UUID event, UUID visitor, BrowseEvent browse) {
+    public boolean insert(UUID event, UUID visitor, UUID account, BrowseEvent browse) {
         return db.update("""
-            INSERT INTO browse_events(site_id,event_id,platform_visitor_id,product_id,category,tags,occurred_at)
-            VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
-            """, browse.siteId(), event, visitor, browse.productId(), browse.category(),
+            INSERT INTO browse_events(site_id,event_id,platform_visitor_id,account_profile_id,product_id,category,tags,occurred_at)
+            VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
+            """, browse.siteId(), event, visitor, account, browse.productId(), browse.category(),
                  browse.tags().toArray(String[]::new), browse.time()) == 1;
     }
 
@@ -23,7 +23,7 @@ public class InterestDao {
         if (visitor == null) return List.of();
         return db.query("""
             SELECT site_id,product_id,category,tags,occurred_at FROM browse_events
-            WHERE platform_visitor_id=? AND occurred_at>=? ORDER BY occurred_at DESC
+            WHERE (platform_visitor_id=? OR account_profile_id=?) AND occurred_at>=? ORDER BY occurred_at DESC
             """, (rs, row) -> {
                 var tags = rs.getArray("tags");
                 try {
@@ -31,7 +31,7 @@ public class InterestDao {
                         rs.getString("category"), List.of((String[]) tags.getArray()),
                         rs.getObject("occurred_at", OffsetDateTime.class));
                 } finally { tags.free(); }
-            }, visitor, cutoff);
+            }, visitor, visitor, cutoff);
     }
 
     public void save(UUID visitor, String categories, String tags) {
@@ -56,6 +56,7 @@ public class InterestDao {
 
     public void clear(UUID visitor) {
         db.update("DELETE FROM browse_events WHERE platform_visitor_id=?", visitor);
+        db.update("UPDATE browse_events SET account_profile_id=NULL WHERE account_profile_id=?", visitor);
         db.update("DELETE FROM user_interest_profiles WHERE visitor_id=?", visitor);
     }
 
@@ -63,7 +64,7 @@ public class InterestDao {
         db.update("DELETE FROM browse_events WHERE occurred_at<?", cutoff);
         db.update("""
             DELETE FROM user_interest_profiles p WHERE NOT EXISTS (
-                SELECT 1 FROM browse_events b WHERE b.platform_visitor_id=p.visitor_id
+                SELECT 1 FROM browse_events b WHERE b.platform_visitor_id=p.visitor_id OR b.account_profile_id=p.visitor_id
             )
             """);
     }

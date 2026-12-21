@@ -6,33 +6,31 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class VisitorDao {
-    public record Choice(String consent, boolean synced, boolean pendingRevoke) {}
+    public record Choice(String consent, boolean synced, boolean pendingRevoke, boolean syncPending) {
+        public boolean needsSync() {
+            return !"denied".equals(consent) && !synced && !pendingRevoke && !syncPending;
+        }
+    }
     private final JdbcTemplate db;
     public VisitorDao(JdbcTemplate db) { this.db = db; }
 
     public Choice get(UUID id) {
-        if (id == null) return new Choice("unset", false, false);
+        if (id == null) return new Choice("unset", false, false, false);
         return db.query("""
-            SELECT consent,synced,pending_revoke FROM visitors WHERE id=?
-            """, (rs,row) -> new Choice(rs.getString(1), rs.getBoolean(2), rs.getBoolean(3)), id)
-            .stream().findFirst().orElse(new Choice("unset", false, false));
-    }
-
-    public void choose(UUID id, String value) {
-        db.update("""
-            INSERT INTO visitors(id,consent) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET consent=excluded.consent,
-              pending_revoke=visitors.pending_revoke OR (excluded.consent='denied' AND
-                  (visitors.synced OR visitors.sync_state IS NOT NULL)),
-              synced=visitors.synced AND excluded.consent='granted',
-              sync_state=NULL,return_path=NULL,state_expiry=NULL
-            """, id, value);
+            SELECT consent,synced,pending_revoke,state_expiry>now() FROM visitors WHERE id=?
+            """, (rs,row) -> new Choice(rs.getString(1), rs.getBoolean(2), rs.getBoolean(3), rs.getBoolean(4)), id)
+            .stream().findFirst().orElse(new Choice("unset", false, false, false));
     }
 
     public boolean start(UUID id, UUID state, String path) {
         return db.update("""
-            UPDATE visitors SET sync_state=?,return_path=?,state_expiry=now()+interval '2 minutes'
-            WHERE id=? AND consent='granted' AND NOT pending_revoke
-            """, state, path, id) == 1;
+            INSERT INTO visitors(id,consent,sync_state,return_path,state_expiry)
+            VALUES (?,'granted',?,?,now()+interval '2 minutes')
+            ON CONFLICT(id) DO UPDATE SET sync_state=excluded.sync_state,
+                return_path=excluded.return_path,state_expiry=excluded.state_expiry
+            WHERE visitors.consent='granted' AND NOT visitors.synced AND NOT visitors.pending_revoke
+                AND (visitors.state_expiry IS NULL OR visitors.state_expiry<=now())
+            """, id, state, path) == 1;
     }
 
     public String callback(UUID id, UUID state) {

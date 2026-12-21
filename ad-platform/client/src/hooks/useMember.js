@@ -1,6 +1,6 @@
 import { toSnakeCase } from "../utils.js";
 import { useEffect, useState } from "react";
-import { fields } from "../features/members/fields.js";
+import { websiteFields } from "../features/members/fields.js";
 import { getMember, performMemberAction } from "../api/member.js";
 export function useMember(admin, id) {
   const [member, setMember] = useState(null),
@@ -19,7 +19,7 @@ export function useMember(admin, id) {
           setMember(m);
           setDraft(
             Object.fromEntries(
-              fields.map(([key]) => [key, m[toSnakeCase(key)]]),
+              websiteFields.map(([key]) => [key, m[toSnakeCase(key)]]),
             ),
           );
         }

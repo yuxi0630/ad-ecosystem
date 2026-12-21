@@ -1,21 +1,32 @@
 export function init({ request }) {
   const send = (path, body) => request(path, { method: 'POST', body });
   const event = deliveryId => ({ deliveryId, eventId: crypto.randomUUID(), timestamp: new Date().toISOString() });
+  let initialization;
 
-  return {
-    async syncCookie(choice) {
-      const preference = await send('/identity/consent', {
-        choice,
+  function initializePersonalization() {
+    initialization ??= request('/identity/consent').then(async preference => {
+      if (!preference.needsSync) return preference;
+
+      const saved = await send('/identity/consent', {
         returnPath: location.pathname + location.search + location.hash,
       });
-      if (choice === 'granted' && preference.syncUrl) location.assign(preference.syncUrl);
-      return preference.choice;
-    },
-    consent: () => request('/identity/consent'),
-    trackProductView(productId, eventId) {
+      if (!saved.syncUrl) return saved;
+
+      location.replace(saved.syncUrl);
+      return { ...saved, redirecting: true };
+    }).catch(() => ({ choice: 'unset' }));
+    return initialization;
+  }
+
+  return {
+    initializePersonalization,
+    async trackProductView(productId, eventId) {
+      const preference = await initializePersonalization();
+      if (preference.redirecting || preference.choice !== 'granted') return;
       return send('/events/browse', { productId, eventId, timestamp: new Date().toISOString() }).catch(() => {});
     },
-    requestAd(slot, contextCategory = '') {
+    async requestAd(slot, contextCategory = '') {
+      if ((await initializePersonalization()).redirecting) return null;
       return request('/ad?' + new URLSearchParams({ slot, contextCategory })).catch(() => null);
     },
     trackImpression(element, deliveryId) {

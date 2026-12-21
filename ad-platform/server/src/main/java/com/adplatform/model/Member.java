@@ -8,8 +8,6 @@ public record Member(
   String memberType,
   String websiteName,
   String websiteUrl,
-  String contactName,
-  String contactInfo,
   String reviewStatus,
   String status,
   String rejectionReason,

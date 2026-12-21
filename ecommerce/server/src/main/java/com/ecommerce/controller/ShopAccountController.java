@@ -3,6 +3,7 @@ package com.ecommerce.controller;
 import com.ecommerce.dto.ApiResult;
 import com.ecommerce.dto.ShopRequests.*;
 import com.ecommerce.model.ShopUser;
+import com.ecommerce.service.AccountContactPublisher;
 import com.ecommerce.service.UserService;
 import jakarta.servlet.http.*;
 import jakarta.validation.Valid;
@@ -20,9 +21,11 @@ import org.springframework.web.bind.annotation.*;
 public class ShopAccountController {
     private static final Logger LOG = LoggerFactory.getLogger(ShopAccountController.class);
     private final UserService service;
+    private final AccountContactPublisher contacts;
 
-    public ShopAccountController(UserService service) {
+    public ShopAccountController(UserService service, AccountContactPublisher contacts) {
         this.service = service;
+        this.contacts = contacts;
     }
 
     @GetMapping("/auth/csrf")
@@ -39,6 +42,7 @@ public class ShopAccountController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResult<Void> register(@Valid @RequestBody Registration input) {
         service.register(input);
+        contacts.publishFor(input.username());
         return ApiResult.success(null);
     }
 

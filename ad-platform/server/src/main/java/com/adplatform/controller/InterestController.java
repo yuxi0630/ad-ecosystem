@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 public class InterestController {
-    record Browse(@NotNull UUID eventId, @NotNull UUID visitorId, @Positive long productId, @NotNull OffsetDateTime timestamp) {}
+    record Browse(@NotNull UUID eventId, @NotNull UUID visitorId, @Positive long productId,
+                  @NotNull OffsetDateTime timestamp, UUID accountSubject) {}
     private final InterestService interests;
     private final SiteRequest requests;
     public InterestController(InterestService interests, SiteRequest requests) {
@@ -23,7 +24,8 @@ public class InterestController {
     public ApiResult<?> browse(HttpServletRequest request, HttpServletResponse response) throws IOException {
         var verified = requests.read(request, response, Browse.class);
         var input = verified.input();
-        interests.record(verified.site(), input.eventId(), input.visitorId(), input.productId(), input.timestamp());
+        interests.record(verified.site(), input.eventId(), input.visitorId(), input.productId(),
+            input.timestamp(), input.accountSubject());
         return ApiResult.success(null);
     }
 

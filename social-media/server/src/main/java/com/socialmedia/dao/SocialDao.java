@@ -1,5 +1,6 @@
 package com.socialmedia.dao;
 
+import com.socialmedia.dto.RegistrationContact;
 import com.socialmedia.model.SocialModels.*;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -8,6 +9,13 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class SocialDao {
+    public record PendingContact(UUID subject, String channel, String recipient) {}
+    private static final RowMapper<PendingContact> CONTACT = (rs, row) ->
+        new PendingContact(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3));
+    private static final String PENDING_CONTACTS = """
+        SELECT ad_subject,registration_channel,registration_recipient FROM users
+        WHERE login_enabled AND registration_recipient IS NOT NULL AND NOT registration_contact_published
+        """;
     private static final String SELECT_POST = """
         SELECT p.id,p.owner_id,p.title,p.category,COALESCE(u.nickname,p.seed_author) AS author,
             to_char(p.published_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD HH24:MI') AS published_at,
@@ -40,8 +48,29 @@ public class SocialDao {
             rs.getString("password_hash")), name).stream().findFirst().orElse(null);
     }
 
-    public void register(String user, String hash, String nickname) {
-        db.update("INSERT INTO users(username,password_hash,nickname) VALUES (?,?,?)",user,hash,nickname);
+    public List<PendingContact> pendingContacts() {
+        return db.query(PENDING_CONTACTS + " ORDER BY id LIMIT 20", CONTACT);
+    }
+
+    public PendingContact pendingContact(String username) {
+        return db.query(PENDING_CONTACTS + " AND username=?", CONTACT, username)
+            .stream().findFirst().orElse(null);
+    }
+
+    public void markContactPublished(UUID subject) {
+        db.update("UPDATE users SET registration_contact_published=true WHERE ad_subject=?", subject);
+    }
+
+    public UUID advertisingSubject(String username) {
+        return db.query("SELECT ad_subject FROM users WHERE username=? AND login_enabled",
+            (rs, row) -> rs.getObject(1, UUID.class), username).stream().findFirst().orElse(null);
+    }
+
+    public boolean register(String user, String hash, String nickname, RegistrationContact contact) {
+        return db.update("""
+            INSERT INTO users(username,password_hash,nickname,registration_channel,registration_recipient) VALUES (?,?,?,?,?)
+            ON CONFLICT(registration_channel,registration_recipient) DO NOTHING
+            """, user, hash, nickname, contact.channel(), contact.normalizedRecipient()) == 1;
     }
 
     public void profile(long user, String nickname, String bio) {

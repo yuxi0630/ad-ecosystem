@@ -20,6 +20,30 @@ CREATE TABLE IF NOT EXISTS articles (
     body TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS articles_category_time_idx ON articles(category,published_at DESC);
+CREATE TABLE IF NOT EXISTS users (
+    id BIGSERIAL PRIMARY KEY,
+    username VARCHAR(24) NOT NULL UNIQUE,
+    password_hash VARCHAR(100) NOT NULL,
+    ad_subject UUID NOT NULL DEFAULT gen_random_uuid()
+);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(40);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS login_enabled BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_channel VARCHAR(5) CHECK (registration_channel IN ('email','phone'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_recipient VARCHAR(254);
+CREATE UNIQUE INDEX IF NOT EXISTS users_registration_contact_idx ON users(registration_channel,registration_recipient);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_contact_published BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS users_pending_ad_contact_idx ON users(id)
+    WHERE registration_recipient IS NOT NULL AND NOT registration_contact_published;
+CREATE TABLE IF NOT EXISTS article_comments (
+    id BIGSERIAL PRIMARY KEY,
+    article_id BIGINT NOT NULL REFERENCES articles(id),
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    body VARCHAR(300) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE article_comments ADD COLUMN IF NOT EXISTS seed_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS article_comments_seed_key_idx ON article_comments(seed_key);
+CREATE INDEX IF NOT EXISTS article_comments_article_idx ON article_comments(article_id,id DESC);
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS source_name VARCHAR(80);
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS source_url VARCHAR(1000);
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT false;

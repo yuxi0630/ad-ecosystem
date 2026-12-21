@@ -7,14 +7,11 @@ public final class Requests {
   public record Login(@NotBlank String username, @NotBlank String password) {}
 
   public record Application(
-    @NotBlank @Size(max = 160) String memberName,
     @NotBlank @Size(max = 160) String websiteName,
     @NotBlank
     @Size(max = 500)
     @Pattern(regexp = "https?://[^\\s/]+.*")
-    String websiteUrl,
-    @NotBlank @Size(max = 80) String contactName,
-    @NotBlank @Size(max = 160) String contactInfo
+    String websiteUrl
   ) {}
 
   public record Registration(

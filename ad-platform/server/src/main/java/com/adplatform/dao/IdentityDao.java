@@ -28,6 +28,10 @@ public class IdentityDao {
         db.update("INSERT INTO platform_visitors(id) VALUES (?)", id);
     }
 
+    public void ensureProfile(UUID id) {
+        db.update("INSERT INTO platform_visitors(id) VALUES (?) ON CONFLICT (id) DO NOTHING", id);
+    }
+
     public Redirect bindBrowser(UUID ticket, UUID visitor, UUID code) {
         return db.query("""
             UPDATE cookie_sync_tickets t SET platform_visitor_id=?,code=?

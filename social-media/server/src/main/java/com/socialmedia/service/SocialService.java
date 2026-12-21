@@ -37,7 +37,9 @@ public class SocialService {
 
     public void register(SocialInput.Registration input) {
         if (longPassword(input.password())) throw error(HttpStatus.BAD_REQUEST, "密码最多 72 字节");
-        dao.register(normalize(input.username()),encoder.encode(input.password()),input.nickname().strip());
+        if (!dao.register(normalize(input.username()), encoder.encode(input.password()), input.nickname().strip(), input.contact())) {
+            throw error(HttpStatus.CONFLICT, input.contact().duplicateMessage());
+        }
     }
 
     public User profile(String username, SocialInput.Profile profile) {

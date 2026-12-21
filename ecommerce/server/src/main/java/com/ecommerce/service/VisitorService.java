@@ -23,20 +23,14 @@ public class VisitorService {
         this.publicPlatform = publicPlatform;
     }
 
-    public String consent(UUID id) { return dao.get(id).consent(); }
+    public VisitorDao.Choice preference(UUID id) { return dao.get(id); }
 
     public UUID personalized(UUID id) {
         var choice = dao.get(id);
         return choice.synced() && "granted".equals(choice.consent()) ? id : null;
     }
 
-    public String set(UUID id, String choice, String path) {
-        var previous = dao.get(id);
-        dao.choose(id, choice);
-        if (previous.pendingRevoke() || "denied".equals(choice) && dao.get(id).pendingRevoke()) {
-            if (!revoke(id)) return null;
-        }
-        if (!"granted".equals(choice)) return null;
+    public String start(UUID id, String path) {
         UUID state = UUID.randomUUID();
         if (!dao.start(id, state, safePath(path))) return null;
         try {

@@ -9,8 +9,7 @@ const titles = {
   slots: '广告位管理',
   interests: '用户兴趣档案',
   reports: '统计报表',
-  settlements: '历史结算',
-  logs: '操作日志'
+  settlements: '历史结算'
 };
 const fields = {
   ads: {
@@ -38,7 +37,6 @@ const statusColumns = {
     { key: 'deliveryStatus', title: '投放状态', options: { INACTIVE: '未投放', ACTIVE: '投放中', PAUSED: '已暂停', FINISHED: '已结束', BUDGET_EXHAUSTED: '预算耗尽' } },
   ],
   slots: [{ key: 'status', title: '启用状态', options: { ACTIVE: labels.ACTIVE, DISABLED: labels.DISABLED } }],
-  logs: [{ key: 'result', title: '操作结果', options: { 成功: '成功', 失败: '失败' } }],
   settlements: [{ key: 'status', title: '结算状态' }],
 };
 
@@ -104,7 +102,7 @@ export default function BusinessPage({
         status: 'ACTIVE'
       })}>＋ 新建{kind === 'ads' ? '广告' : '广告位'}</button>}</div>{error && <p className="error" role="alert">{error}</p>}{notice && <p className="notice" role="status">{notice}</p>}<div className="card filters business-filters">
       <label>搜索
-        <input placeholder={kind === 'logs' ? '操作人员 / 模块 / 追踪标识' : '搜索名称或标识'}
+        <input placeholder="搜索名称或标识"
           value={query} onChange={event => { Q(event.target.value); P(1); }} />
       </label>
       {columns.map(({ key, title, options }) => {
@@ -140,7 +138,7 @@ export default function BusinessPage({
           <tbody>
             {filtered.slice((current - 1) * 6, current * 6).map(r => <tr key={r.id}>
               <td><strong>{r.title}</strong><small>#{r.id}</small></td>
-              <td>{kind === 'ads' ? r.billingType + ' · ¥' + r.totalBudget : kind === 'slots' ? r.format + ' · ' + r.size : kind === 'logs' ? r.operator + ' · ' + r.time : kind === 'reports' ? r.impressions + ' 次曝光 / ' + r.ctr : r.tags || r.period}</td>
+              <td>{kind === 'ads' ? r.billingType + ' · ¥' + r.totalBudget : kind === 'slots' ? r.format + ' · ' + r.size : kind === 'reports' ? r.impressions + ' 次曝光 / ' + r.ctr : r.tags || r.period}</td>
               {columns.map(({ key, options }) => (
                 <td key={key} className="business-status">
                   {r[key] ? <Badge value={r[key]} label={options?.[r[key]] || r[key]} /> : '—'}

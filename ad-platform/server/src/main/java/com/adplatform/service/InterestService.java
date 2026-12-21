@@ -41,7 +41,7 @@ public class InterestService {
     }
 
     @Transactional
-    public void record(SignedSite site, UUID eventId, UUID visitor, long productId, OffsetDateTime time) {
+    public void record(SignedSite site, UUID eventId, UUID visitor, long productId, OffsetDateTime time, UUID account) {
         if (!site.memberType().equals("ADVERTISER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "站点类型无效");
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         if (time.isAfter(now.plusMinutes(5)) || time.isBefore(now.minusDays(window))) {
@@ -51,11 +51,21 @@ public class InterestService {
         if (id == null || !identities.lockAuthorized(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "未建立已授权的访客关联");
         }
+        UUID accountProfile = account == null ? null : AccountContactService.accountProfile(site, account);
+        if (accountProfile != null) {
+            identities.ensureProfile(accountProfile);
+            if (!identities.lockAuthorized(accountProfile)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "账号兴趣档案不可用");
+            }
+        }
         var product = ads.product(site.siteId(), productId);
         if (product == null || !product.promotable()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不可采集");
         var browse = new BrowseEvent(site.siteId(), productId, product.category(), product.tags(), time);
-        boolean created = interests.insert(eventId, id, browse);
-        if (created) persist(id, profile(id, now).weights());
+        boolean created = interests.insert(eventId, id, accountProfile, browse);
+        if (created) {
+            persist(id, profile(id, now).weights());
+            if (accountProfile != null) persist(accountProfile, profile(accountProfile, now).weights());
+        }
         LOG.info("browse event={} result={}", eventId, created ? "stored" : "duplicate");
     }
 
@@ -64,12 +74,16 @@ public class InterestService {
         var categories = new HashMap<String, Double>();
         var tags = new HashMap<String, Double>();
         for (var event : history) {
-            double age = Math.max(0, Duration.between(event.time(), now).toSeconds() / 86400.0);
-            double weight = Math.pow(2, -age / halfLife);
+            double weight = browseWeight(event, now);
             categories.merge(event.category(), weight, Double::sum);
             for (String tag : event.tags()) tags.merge(tag, weight, Double::sum);
         }
         return new Profile(history, new Weights(normalize(categories), normalize(tags)));
+    }
+
+    double browseWeight(BrowseEvent event, OffsetDateTime now) {
+        double ageDays = Math.max(0, Duration.between(event.time(), now).toSeconds() / 86400.0);
+        return Math.pow(2, -ageDays / halfLife);
     }
 
     private static Map<String, Double> normalize(Map<String, Double> weights) {

@@ -10,7 +10,7 @@ export default function CommentSection({ postId, comments, activity }) {
     event.preventDefault();
     if (!draft.trim()) return;
     try {
-      if (!await activity.addComment(postId, draft)) throw new Error('评论保存失败，请重试。');
+      await activity.addComment(postId, draft);
     } catch (error) {
       setMessage(error.message);
       return;
@@ -21,7 +21,7 @@ export default function CommentSection({ postId, comments, activity }) {
 
   async function remove(id) {
     try {
-      if (!await activity.removeComment(id)) throw new Error('删除失败，请重试。');
+      await activity.removeComment(id);
     } catch (error) {
       setMessage(error.message);
       return;

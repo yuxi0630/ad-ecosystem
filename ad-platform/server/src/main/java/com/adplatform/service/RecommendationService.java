@@ -16,19 +16,23 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class RecommendationService {
     public record Match(UUID deliveryId, long adId, String title, String description, String imageUrl, String targetUrl) {}
+    private record WeightedBrowse(BrowseEvent event, Set<String> tags, double weight) {}
     private record Ranked(Candidate ad, double relevance, double interest, double commercial) {
         double score(double alpha, double beta, double gamma, double maxCommercial) {
             return alpha * relevance + beta * interest + gamma * (maxCommercial == 0 ? 0 : commercial / maxCommercial);
         }
     }
     private static final Logger LOG = LoggerFactory.getLogger(RecommendationService.class);
+    private static final double TAG_MATCH_WEIGHT = 0.5;
+    private static final double CATEGORY_INTEREST_SHARE = 0.25;
     private final DeliveryDao dao;
     private final IdentityDao identities;
+    private final AccountContactDao contacts;
     private final InterestService interests;
     private final double threshold, alpha, beta, gamma;
     private final BigDecimal share;
 
-    public RecommendationService(DeliveryDao dao, IdentityDao identities, InterestService interests,
+    public RecommendationService(DeliveryDao dao, IdentityDao identities, AccountContactDao contacts, InterestService interests,
         @Value("${app.recommendation.jaccard-threshold:0.2}") double threshold,
         @Value("${app.recommendation.relevance-weight:0.4}") double alpha,
         @Value("${app.recommendation.interest-weight:0.4}") double beta,
@@ -41,6 +45,7 @@ public class RecommendationService {
         }
         this.dao = dao;
         this.identities = identities;
+        this.contacts = contacts;
         this.interests = interests;
         this.threshold = threshold;
         this.alpha = alpha;
@@ -50,33 +55,48 @@ public class RecommendationService {
     }
 
     @Transactional
-    public Match request(SignedSite site, String slotCode, String context, UUID localVisitor) {
+    public Match request(SignedSite site, String slotCode, String context, UUID localVisitor, UUID accountSubject) {
         if (!site.memberType().equals("PUBLISHER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅媒体可请求广告");
         long started = System.nanoTime();
         var slot = dao.slot(site.siteId(), slotCode);
         if (slot == null) return null;
         var now = OffsetDateTime.now();
         UUID visitor = identities.resolve(site.siteId(), localVisitor);
-        var profile = interests.profile(visitor, now);
+        UUID linked = visitor == null ? null : contacts.linkedProfile(site.siteId(), accountSubject);
+        var profile = interests.profile(linked == null ? visitor : linked, now);
+        if (linked != null && profile.history().isEmpty()) profile = interests.profile(visitor, now);
+        var history = profile.history().stream()
+            .map(event -> new WeightedBrowse(event, Set.copyOf(event.tags()), interests.browseWeight(event, now)))
+            .toList();
         var eligible = dao.eligible(now, slot);
         List<Ranked> recalled = new ArrayList<>();
         int exact = 0;
         int tags = 0;
         for (var ad : eligible) {
             double relevance = 0;
+            double weightedViews = 0;
             boolean productMatch = false;
-            double similarity = 0;
-            for (var browse : profile.history()) {
-                productMatch |= ad.siteId().equals(browse.siteId()) && ad.productId() == browse.productId();
-                similarity = Math.max(similarity, jaccard(ad.tags(), new HashSet<>(browse.tags())));
+            boolean tagMatch = false;
+            for (var browse : history) {
+                var event = browse.event();
+                boolean sameProduct = ad.siteId().equals(event.siteId()) && ad.productId() == event.productId();
+                double similarity = jaccard(ad.tags(), browse.tags());
+                boolean similarTags = similarity > 0 && similarity >= threshold;
+                productMatch |= sameProduct;
+                tagMatch |= similarTags;
+                double matchWeight = sameProduct ? 1 : similarTags ? TAG_MATCH_WEIGHT * similarity : 0;
+                double signal = matchWeight * browse.weight();
+                relevance = Math.max(relevance, signal);
+                weightedViews += signal;
             }
-            if (productMatch) { exact++; relevance = 1; }
-            if (similarity > 0 && similarity >= threshold) {
-                tags++;
-                relevance = Math.max(relevance, similarity);
+            if (productMatch) exact++;
+            if (tagMatch) tags++;
+            if (productMatch || tagMatch) {
+                double productInterest = -Math.expm1(-weightedViews);
+                double categoryInterest = profile.weights().categories().getOrDefault(ad.category(), 0.0);
+                double interest = (1 - CATEGORY_INTEREST_SHARE) * productInterest + CATEGORY_INTEREST_SHARE * categoryInterest;
+                recalled.add(new Ranked(ad, relevance, interest, commercial(ad)));
             }
-            if (relevance > 0) recalled.add(new Ranked(ad, relevance,
-                profile.weights().categories().getOrDefault(ad.category(), 0.0), commercial(ad)));
         }
         boolean fallback = recalled.isEmpty();
         if (fallback) {

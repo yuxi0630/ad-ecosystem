@@ -15,9 +15,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/identity")
 public class VisitorController {
     public static final String COOKIE = "NEWS_MEDIA_VISITOR";
-    public record Preference(@NotBlank @Pattern(regexp = "granted|denied") String choice,
-                             @NotBlank @Size(max = 2048) String returnPath) {}
-    public record Consent(String choice, String syncUrl) {}
+    public record Preference(@Pattern(regexp = "granted") String choice, @NotBlank @Size(max = 2048) String returnPath) {}
+    public record Consent(String choice, String syncUrl, boolean needsSync) {}
     private final VisitorService service;
     private final boolean secure;
 
@@ -28,19 +27,20 @@ public class VisitorController {
 
     @GetMapping("/consent")
     public ApiResult<Consent> read(@CookieValue(name = COOKIE, required = false) String cookie) {
-        return ApiResult.success(new Consent(service.consent(cookieId(cookie)), null));
+        var preference = service.preference(cookieId(cookie));
+        return ApiResult.success(new Consent(preference.consent(), null, preference.needsSync()));
     }
 
     @PostMapping("/consent")
     public ApiResult<Consent> update(@CookieValue(name = COOKIE, required = false) String cookie,
                                      @Valid @RequestBody Preference preference, HttpServletResponse response) {
         UUID id = cookieId(cookie);
-        if ("unset".equals(service.consent(id))) id = UUID.randomUUID();
-        String url = service.set(id, preference.choice(), preference.returnPath());
+        if ("unset".equals(service.preference(id).consent())) id = UUID.randomUUID();
+        String url = service.start(id, preference.returnPath());
         var visitor = ResponseCookie.from(COOKIE, id.toString()).path("/api").sameSite("Lax")
             .httpOnly(true).secure(secure).maxAge(Duration.ofDays(30)).build();
         response.addHeader(HttpHeaders.SET_COOKIE, visitor.toString());
-        return ApiResult.success(new Consent(preference.choice(), url));
+        return ApiResult.success(new Consent(service.preference(id).consent(), url, false));
     }
 
     @GetMapping("/callback")

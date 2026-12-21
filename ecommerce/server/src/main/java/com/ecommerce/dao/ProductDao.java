@@ -37,6 +37,17 @@ public class ProductDao {
     private final JdbcTemplate db;
     public ProductDao(JdbcTemplate db) { this.db = db; }
 
+    public void assignSystemCatalog(long operatorId) {
+        db.update("""
+            UPDATE products p
+            SET merchant_id=?, synced_version=NULL,
+                updated_at=GREATEST(clock_timestamp(),p.updated_at+interval '1 microsecond')
+            FROM users u
+            WHERE p.merchant_id=u.id AND u.username='@qiwu-catalog'
+                AND NOT u.login_enabled AND p.seed_key IS NOT NULL
+            """, operatorId);
+    }
+
     public List<ProductReview> reviews(long product) {
         return db.query("""
             SELECT r.review_no,r.nickname,r.rating,r.body,r.published_at

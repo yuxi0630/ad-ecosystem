@@ -17,6 +17,13 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE TABLE IF NOT EXISTS content_categories (name VARCHAR(60) PRIMARY KEY, position INTEGER NOT NULL UNIQUE);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS login_enabled BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ad_subject UUID NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_channel VARCHAR(5) CHECK (registration_channel IN ('email','phone'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_recipient VARCHAR(254);
+CREATE UNIQUE INDEX IF NOT EXISTS users_registration_contact_idx ON users(registration_channel,registration_recipient);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_contact_published BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS users_pending_ad_contact_idx ON users(id)
+    WHERE registration_recipient IS NOT NULL AND NOT registration_contact_published;
 CREATE TABLE IF NOT EXISTS posts (
     id BIGSERIAL PRIMARY KEY,
     owner_id BIGINT REFERENCES users(id),

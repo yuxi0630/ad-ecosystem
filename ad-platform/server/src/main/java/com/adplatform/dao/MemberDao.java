@@ -22,14 +22,12 @@ public class MemberDao {
 
   public void createMember(long id, String role, Application a) {
     db.update(
-      "INSERT INTO members(account_id,member_name,member_type,website_name,website_url,contact_name,contact_info) VALUES (?,?,?,?,?,?,?)",
+      "INSERT INTO members(account_id,member_name,member_type,website_name,website_url) VALUES (?,?,?,?,?)",
       id,
-      a.memberName(),
+      a.websiteName(),
       role,
       a.websiteName(),
-      a.websiteUrl(),
-      a.contactName(),
-      a.contactInfo()
+      a.websiteUrl()
     );
   }
 
@@ -67,12 +65,14 @@ public class MemberDao {
 
   public void resubmit(long id, Application a) {
     db.update(
-      "UPDATE members SET member_name=?,website_name=?,website_url=?,contact_name=?,contact_info=?,review_status='PENDING',rejection_reason=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE id=?",
-      a.memberName(),
+      """
+      UPDATE members SET member_name=CASE WHEN member_name=website_name THEN ? ELSE member_name END,
+        website_name=?,website_url=?,review_status='PENDING',rejection_reason=NULL,reviewed_by=NULL,
+        reviewed_at=NULL,updated_at=now() WHERE id=?
+      """,
+      a.websiteName(),
       a.websiteName(),
       a.websiteUrl(),
-      a.contactName(),
-      a.contactInfo(),
       id
     );
   }

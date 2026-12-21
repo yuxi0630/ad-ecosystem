@@ -45,7 +45,7 @@ export default function Profile({ activity, reactions }) {
       return;
     }
     try {
-      if (!await activity.saveProfile(fields.get('name'), fields.get('bio'))) throw new Error('资料保存失败，请重试。');
+      await activity.saveProfile(fields.get('name'), fields.get('bio'));
     } catch (error) {
       setMessage(error.message);
       return;

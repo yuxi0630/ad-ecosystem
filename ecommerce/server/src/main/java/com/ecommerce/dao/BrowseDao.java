@@ -7,15 +7,15 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class BrowseDao {
-    public record Pending(UUID eventId, UUID visitorId, long productId, OffsetDateTime timestamp) {}
+    public record Pending(UUID eventId, UUID visitorId, long productId, OffsetDateTime timestamp, UUID accountSubject) {}
     private final JdbcTemplate db;
     public BrowseDao(JdbcTemplate db) { this.db = db; }
 
     public boolean add(Pending event) {
         return db.update("""
-            INSERT INTO browse_records(event_id,visitor_id,product_id,occurred_at) VALUES (?,?,?,?)
+            INSERT INTO browse_records(event_id,visitor_id,product_id,occurred_at,account_subject) VALUES (?,?,?,?,?)
             ON CONFLICT(event_id) DO NOTHING
-            """, event.eventId(), event.visitorId(), event.productId(), event.timestamp()) == 1;
+            """, event.eventId(), event.visitorId(), event.productId(), event.timestamp(), event.accountSubject()) == 1;
     }
 
     public List<Pending> pending() {
@@ -28,7 +28,8 @@ public class BrowseDao {
             WHERE v.consent='granted' AND v.synced AND r.attempts<4 AND r.reported_at IS NULL
             ORDER BY r.occurred_at LIMIT 20
             """, (rs,row) -> new Pending(rs.getObject("event_id", UUID.class), rs.getObject("visitor_id", UUID.class),
-                rs.getLong("product_id"), rs.getObject("occurred_at", OffsetDateTime.class)));
+                rs.getLong("product_id"), rs.getObject("occurred_at", OffsetDateTime.class),
+                rs.getObject("account_subject", UUID.class)));
     }
 
     public void success(UUID event) { db.update("UPDATE browse_records SET reported_at=now() WHERE event_id=?", event); }

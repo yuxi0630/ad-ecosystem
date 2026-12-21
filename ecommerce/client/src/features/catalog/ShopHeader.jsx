@@ -36,15 +36,21 @@ function CategoryNavigation({ categories, category }) {
   </nav>;
 }
 
+function CatalogCategoryNavigation({ category }) {
+  const { data: categories } = useResource('categories');
+  if (!categories?.length) return null;
+  return <CategoryNavigation categories={orderCategories(categories)} category={category} />;
+}
+
 export default function ShopHeader() {
   const { user, logout } = useShopSession();
-  const { data: categories } = useResource('categories');
   const location = useLocation();
   const navigate = useNavigate();
   const params = new URLSearchParams(location.search);
   const category = params.get('category') || '';
   const home = location.pathname === '/' && !location.search;
   const catalog = location.pathname.startsWith('/products');
+  const accountPage = ['/login', '/register'].includes(location.pathname.replace(/\/$/, ''));
 
   function search(event) {
     event.preventDefault();
@@ -60,19 +66,19 @@ export default function ShopHeader() {
             <span className="brand-mark"><svg width="21" height="21" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 9h20l-2 19H8L6 9Zm5 2V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
             栖物优选
           </Link>
-          <nav aria-label="账号导航">
+          {!accountPage && <nav aria-label="账号导航">
             {user ? <>
               <Link to="/account">{user.nickname}</Link>
-              {user.role === 'MERCHANT' && <Link to="/merchant">商家工作室</Link>}
+              {user.role === 'MERCHANT' && <Link to="/merchant">商城运营后台</Link>}
               <button type="button" onClick={logout}>退出登录</button>
             </> : <>
               <Link to="/login">登录</Link>
               <Link to="/register">注册</Link>
             </>}
-          </nav>
+          </nav>}
         </div>
       </div>
-      <div className="shop-container shop-header-row">
+      {!accountPage && <div className="shop-container shop-header-row">
         <nav className="shop-primary-nav" aria-label="商城导航">
           <Link aria-current={home ? 'page' : undefined} to="/">首页</Link>
           <Link aria-current={catalog && !category ? 'page' : undefined} to="/products">全部商品</Link>
@@ -81,8 +87,8 @@ export default function ShopHeader() {
           <input name="q" aria-label="搜索商品" placeholder="搜索商品" defaultValue={params.get('q') || ''} />
           <button>搜索</button>
         </form>
-      </div>
+      </div>}
     </header>
-    {catalog && categories?.length > 0 && <CategoryNavigation categories={orderCategories(categories)} category={category} />}
+    {catalog && <CatalogCategoryNavigation category={category} />}
   </>;
 }

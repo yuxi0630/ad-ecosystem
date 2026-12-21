@@ -2,6 +2,7 @@ import { Fragment, useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useResource } from '../../hooks/useResource.js';
 import AdCard from '../advertising/AdCard.jsx';
+import Comments from './Comments.jsx';
 
 const pageSize = 10;
 const articleUrl = article => '/posts/' + article.id;
@@ -20,7 +21,7 @@ function HotList({ articles, related }) {
   </section>;
 }
 
-function ArticleView({ id, articles }) {
+function ArticleView({ id, articles, user }) {
   const { data, error } = useResource('articles/' + id);
   useEffect(() => { window.scrollTo(0, 0); }, [id]);
   const article = data?.id === Number(id) ? data : null;
@@ -56,6 +57,7 @@ function ArticleView({ id, articles }) {
         {article.sourceName && <span>{article.sourceName.startsWith('澄明资讯·') ? '原创故事' : '来源'} · {article.sourceName.replace(/（模拟）$/, '')}</span>}
         <Link to={categoryUrl(article.category)}>返回{article.category}频道 <span aria-hidden="true">→</span></Link>
       </div>
+      <Comments articleId={id} user={user} />
     </article>
     <aside className="article-aside" aria-label="推荐资讯">
       <HotList articles={recommendations} related />
@@ -81,11 +83,11 @@ function NewsRow({ article }) {
   </article>;
 }
 
-export default function Feed({ detail = false }) {
+export default function Feed({ detail = false, user }) {
   const { data, error } = useResource('articles');
   const [params, setParams] = useSearchParams();
   const { id } = useParams();
-  if (detail) return <ArticleView key={id} id={id} articles={data || []} />;
+  if (detail) return <ArticleView key={id} id={id} articles={data || []} user={user} />;
   if (error) return <p role="alert">{error}</p>;
   if (!data) return <p className="empty" role="status">正在加载资讯…</p>;
 

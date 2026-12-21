@@ -7,16 +7,10 @@ export function useAd(slot, category) {
   const ref = useRef(null);
   useEffect(() => {
     let active = true;
-    const load = () => {
-      const promise = advertising.requestAd(slot, category);
-      promise.then(value => { if (active) setData(value); });
-    };
-    load();
-    window.addEventListener('ad-consent-change', load);
-    return () => {
-      active = false;
-      window.removeEventListener('ad-consent-change', load);
-    };
+    advertising.requestAd(slot, category).then(value => {
+      if (active) setData(value);
+    });
+    return () => { active = false; };
   }, [slot, category]);
 
   useEffect(() => {

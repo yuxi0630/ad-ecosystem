@@ -1,6 +1,6 @@
 import { toSnakeCase, formatDateTime } from "../../utils.js";
 import { labels } from "../../constants.js";
-import { fields } from "./fields.js";
+import { websiteFields } from "./fields.js";
 import { useMember } from "../../hooks/useMember.js";
 import Badge from "../../components/Badge.jsx";
 import ApplicationFields from "./ApplicationFields.jsx";
@@ -60,18 +60,16 @@ export default function MemberView({ admin = false, id }) {
         <dl>
           <dt>会员类型</dt>
           <dd>{labels[member.member_type]}</dd>
-          {fields.map(([key, label]) => (
+          <dt>会员名称</dt>
+          <dd>{member.member_name}</dd>
+          {websiteFields.map(([key, label]) => (
             <div className="dl-row" key={key}>
               <dt>{label}</dt>
               <dd>{member[toSnakeCase(key)]}</dd>
             </div>
           ))}
           <dt>审核时间</dt>
-          <dd>
-            {member.reviewed_at
-              ? formatDateTime(member.reviewed_at)
-              : "尚未审核"}
-          </dd>
+          <dd>{formatDateTime(member.reviewed_at)}</dd>
           <dt>驳回原因</dt>
           <dd>{member.rejection_reason || "—"}</dd>
         </dl>

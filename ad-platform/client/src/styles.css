@@ -71,7 +71,7 @@ form p { margin-bottom: 12px; }
   background: var(--sidebar);
   color: #fff;
 }
-.console-brand, .auth-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.console-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .console-brand { min-height: 62px; padding: 0 16px; color: #fff; font-size: 15px; }
 .console-brand:hover { text-decoration: none; }
 .brand-icon {
@@ -222,6 +222,7 @@ td button { min-height: 29px; padding: 4px 8px; font-size: 12px; }
 .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 td .actions { margin: 0; }
 .business-pagination { justify-content: flex-end; padding: 9px 16px; margin: 0; border-top: 1px solid #eef1f5; font-size: 13px; }
+.business-pagination button.secondary { border: 0; background: transparent; }
 .badge { display: inline-block; border-radius: 3px; padding: 2px 7px; background: #eaf0f7; color: #465970; font-size: 12px; white-space: nowrap; }
 .APPROVED, .ACTIVE, .成功 { background: #e4f3eb; color: #216146; }
 .PENDING, .PAUSED { background: #fff0d4; color: #80510e; }
@@ -251,14 +252,6 @@ code { overflow-wrap: anywhere; }
 .modal .actions, .modal .error { grid-column: 1 / -1; }
 .modal > p { margin-bottom: 10px; overflow-wrap: anywhere; }
 .modal > form > label:has(textarea) { grid-column: 1 / -1; }
-
-.public { min-height: 100vh; padding: clamp(27px, 7vh, 68px) 16px 32px; background: #e6edf7; }
-.auth-brand { justify-content: center; font-size: 17px; color: #223a5e; margin-bottom: 18px; }
-.auth { max-width: 420px; margin: 0 auto; padding: 24px; }
-.auth-register { max-width: 530px; }
-.auth h1 { font-size: 22px; }
-.auth form > button { width: 100%; margin-top: 2px; }
-.auth-switch { margin-top: 14px; color: var(--muted); font-size: 13px; }
 
 @media (max-width: 850px) {
   .shell { display: block; }

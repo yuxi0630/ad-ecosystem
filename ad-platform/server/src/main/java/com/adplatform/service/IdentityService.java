@@ -18,15 +18,20 @@ public class IdentityService {
 
     @Transactional
     public UUID start(SignedSite site, UUID localVisitor, UUID state) {
-        URI origin = URI.create(site.websiteUrl());
-        if (origin.getHost() == null || origin.getUserInfo() != null
-                || !("https".equalsIgnoreCase(origin.getScheme()) || "http".equalsIgnoreCase(origin.getScheme()))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "媒体站点地址未登记");
-        }
+        URI origin = siteUri(site.websiteUrl());
         UUID id = UUID.randomUUID();
         dao.start(new IdentityDao.SyncTicket(id, site.siteId(), localVisitor, state,
             origin.resolve("/api/identity/callback").toString()));
         return id;
+    }
+
+    private static URI siteUri(String website) {
+        URI origin = URI.create(website);
+        if (origin.getHost() == null || origin.getUserInfo() != null
+                || !("https".equalsIgnoreCase(origin.getScheme()) || "http".equalsIgnoreCase(origin.getScheme()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "站点地址未登记");
+        }
+        return origin;
     }
 
     public record SyncRedirect(UUID visitor, URI callback) {}

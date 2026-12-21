@@ -22,13 +22,16 @@ public class MediaAdService {
         this.visitors = visitors;
     }
 
-    public JsonNode request(UUID viewer, UUID cookie, String slot, String context) {
+    public JsonNode request(UUID viewer, UUID cookie, UUID account, String slot, String context) {
         if (slot.length() > 16 || !dao.enabled(slot) || context.length() > 60) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "广告位参数无效");
         var body = new HashMap<String, Object>();
         body.put("slot", slot);
         body.put("contextCategory", context);
         var visitor = visitors.personalized(cookie);
-        if (visitor != null) body.put("visitorId", visitor);
+        if (visitor != null) {
+            body.put("visitorId", visitor);
+            if (account != null) body.put("accountSubject", account);
+        }
         try {
             var result = platform.call("POST", "/api/site/ads/request", body);
             if (result != null && !result.isNull()) {

@@ -5,12 +5,23 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS members (
  id BIGSERIAL PRIMARY KEY, account_id BIGINT NOT NULL UNIQUE REFERENCES accounts(id),
  member_name VARCHAR(160) NOT NULL, member_type VARCHAR(20) NOT NULL CHECK(member_type IN ('ADVERTISER','PUBLISHER')),
- website_name VARCHAR(160) NOT NULL, website_url VARCHAR(500) NOT NULL, contact_name VARCHAR(80) NOT NULL, contact_info VARCHAR(160) NOT NULL,
+ website_name VARCHAR(160) NOT NULL, website_url VARCHAR(500) NOT NULL,
  review_status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK(review_status IN ('PENDING','APPROVED','REJECTED')),
  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','DISABLED')),
  rejection_reason VARCHAR(1000), reviewed_by BIGINT REFERENCES accounts(id), reviewed_at TIMESTAMPTZ,
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  CHECK(review_status <> 'REJECTED' OR length(trim(rejection_reason))>0));
+-- Allow existing databases to accept applications without the retired contact fields.
+DO '
+BEGIN
+ IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = ''members''::regclass AND attname = ''contact_name'' AND attnotnull AND NOT attisdropped) THEN
+  ALTER TABLE members ALTER COLUMN contact_name DROP NOT NULL;
+ END IF;
+ IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = ''members''::regclass AND attname = ''contact_info'' AND attnotnull AND NOT attisdropped) THEN
+  ALTER TABLE members ALTER COLUMN contact_info DROP NOT NULL;
+ END IF;
+END;
+';
 CREATE INDEX IF NOT EXISTS members_filter_idx ON members(member_type,review_status);
 CREATE INDEX IF NOT EXISTS members_name_idx ON members(member_name);
 CREATE TABLE IF NOT EXISTS member_reviews (
@@ -105,6 +116,27 @@ CREATE TABLE IF NOT EXISTS cookie_identity_mapping (
     PRIMARY KEY(site_id,local_visitor_id)
 );
 CREATE INDEX IF NOT EXISTS cookie_mapping_visitor_idx ON cookie_identity_mapping(platform_visitor_id);
+CREATE TABLE IF NOT EXISTS verified_account_contacts (
+    site_id UUID NOT NULL REFERENCES site_credentials(site_id),
+    account_subject UUID NOT NULL,
+    channel VARCHAR(5) NOT NULL CHECK (channel IN ('email','phone')),
+    contact_key VARCHAR(64) NOT NULL,
+    profile_id UUID REFERENCES platform_visitors(id),
+    verified_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY(site_id,account_subject,channel),
+    UNIQUE(site_id,channel,contact_key)
+);
+CREATE INDEX IF NOT EXISTS verified_contacts_matching_idx ON verified_account_contacts(channel,contact_key);
+CREATE TABLE IF NOT EXISTS registered_account_contacts (
+    site_id UUID NOT NULL REFERENCES site_credentials(site_id),
+    account_subject UUID NOT NULL,
+    channel VARCHAR(5) NOT NULL CHECK (channel IN ('email','phone')),
+    contact_key VARCHAR(64) NOT NULL,
+    profile_id UUID REFERENCES platform_visitors(id),
+    PRIMARY KEY(site_id,account_subject),
+    UNIQUE(site_id,channel,contact_key)
+);
+CREATE INDEX IF NOT EXISTS registered_contacts_matching_idx ON registered_account_contacts(channel,contact_key);
 CREATE TABLE IF NOT EXISTS cookie_sync_tickets (
     ticket UUID PRIMARY KEY,
     site_id UUID NOT NULL REFERENCES site_credentials(site_id),
@@ -127,6 +159,9 @@ CREATE TABLE IF NOT EXISTS browse_events (
     PRIMARY KEY(site_id,event_id)
 );
 CREATE INDEX IF NOT EXISTS browse_visitor_time_idx ON browse_events(platform_visitor_id,occurred_at DESC);
+ALTER TABLE browse_events ADD COLUMN IF NOT EXISTS account_profile_id UUID REFERENCES platform_visitors(id);
+CREATE INDEX IF NOT EXISTS browse_account_time_idx ON browse_events(account_profile_id,occurred_at DESC)
+    WHERE account_profile_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS browse_expiry_idx ON browse_events(occurred_at);
 CREATE TABLE IF NOT EXISTS user_interest_profiles (
     visitor_id UUID PRIMARY KEY REFERENCES platform_visitors(id),

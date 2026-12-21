@@ -728,3 +728,47 @@ FROM stories s
 WHERE a.id = s.id AND NOT a.archived AND a.editorial_revision IN (1, 2)
   AND (a.title, a.category, a.summary, a.body, a.cover, a.source_name, a.source_url, a.tags, a.editorial_revision)
       IS DISTINCT FROM (s.title, s.category, s.summary, s.body, s.cover, s.source_name, NULL::varchar, '{}'::text[], 2::smallint);
+
+INSERT INTO users(username,password_hash,display_name,login_enabled) VALUES
+    ('_news_seed_qinghe','!','青禾',false),
+    ('_news_seed_wanfeng','!','晚风路过',false),
+    ('_news_seed_yuchen','!','雨晨',false),
+    ('_news_seed_chiqiu','!','池秋',false),
+    ('_news_seed_xiaopu','!','小蒲',false),
+    ('_news_seed_wenmu','!','温木',false)
+ON CONFLICT (username) DO NOTHING;
+
+WITH demo_comments (article_id, position, username, body) AS (
+    VALUES
+    (1, 1, '_news_seed_qinghe', '家里那把伞只是掉了一根伞骨，真要能修就不用再换一把了。希望哪天能贴张可修物品的清单。'),
+    (1, 2, '_news_seed_xiaopu', '建议把受理时间贴在车库外面。上班路过能看一眼，就不用抱着东西白跑。'),
+    (1001, 1, '_news_seed_wanfeng', '我最关心的是晚高峰会不会也开。早上少过一次安检确实省时间，但下班换乘那段也经常排队。'),
+    (1001, 2, '_news_seed_qinghe', '刚打开站内图没找到这条联络通道。试点期间能不能在两条线的站台都放一张简明路线图？'),
+    (1002, 1, '_news_seed_chiqiu', '买二手电脑，愿意让人试一场视频会议的店比只展示开机速度的靠谱些。风扇声和电池掉电，几分钟看不出来。'),
+    (1002, 2, '_news_seed_yuchen', '最好也把摄像头、麦克风和外接显示器的测试结果放一起。开会时一个接口不稳就很难受。'),
+    (1003, 1, '_news_seed_xiaopu', '预约价能省一点，但中午开会拖堂是常事。最晚取餐时间写得清楚，我才敢提前订。'),
+    (1003, 2, '_news_seed_wenmu', '我希望每天能提前看到当天两荤一素的菜单，有没有辣椒也标一下，省得同事每次问。'),
+    (1004, 1, '_news_seed_qinghe', '折角我可以接受，缺页一定要提前说。四档标价之外，再写明有没有批注就更好了。'),
+    (1004, 2, '_news_seed_chiqiu', '遇到不拆封的旧书套装时，能否让买家先核对册数？有些系列少一本，回家才发现。'),
+    (1005, 1, '_news_seed_wanfeng', '我骑车经过这里，确实常碰到人站在转弯位置等灯。先试划线挺好，最好同时看一下放学时段。'),
+    (1005, 2, '_news_seed_yuchen', '等候区如果占了盲道或斑马线入口，就只是把堵点往前挪。期待试行后公布调整图。'),
+    (1006, 1, '_news_seed_wenmu', '有检测单挺实用。我想看看能不能单独测长按和组合键，有时单按正常，做快捷键就失灵。'),
+    (1006, 2, '_news_seed_chiqiu', '比起宣传九成新，我更在意接口有没有断连。结果单能写清测试用的是蓝牙还是接线就好了。'),
+    (1011, 1, '_news_seed_xiaopu', '我在家也会留半杯等温度降下来再喝。热的时候能闻到果香，放凉后酸甜的区别更明显。'),
+    (1011, 2, '_news_seed_qinghe', '想看杯贴上写的粉水比和时间，周末想用同一包豆试一遍。'),
+    (1012, 1, '_news_seed_wanfeng', '七点只是开场时间，进场时间能分开写一下吗？带孩子过去，太早等着容易坐不住。'),
+    (1012, 2, '_news_seed_yuchen', '去年坐得靠边，听得见对白但字幕看不清。希望现场有个区域示意图。'),
+    (1021, 1, '_news_seed_qinghe', '推婴儿车的人最怕走到台阶才知道要绕路。坡道要是能在步道入口就有指示，第一次来的人也能找到。'),
+    (1021, 2, '_news_seed_chiqiu', '原来的坐凳能留着挺好。上坡后有地方能停一下，比一路坡道到头更方便。'),
+    (1031, 1, '_news_seed_xiaopu', '提供可还杯挺好，最好在终点出口也设一个回收点。喝完顺路还，就不用折回补给桌。'),
+    (1031, 2, '_news_seed_wenmu', '第一次跟跑团的人很容易跑完就空腹喝一大口热饮。有个稍微离终点远一点的位置，正好先慢走几步。'),
+    (1034, 1, '_news_seed_yuchen', '长公告保持不滚动对我家老人挺有用的。字多可以分页，重要时间和地点最好放第一页。'),
+    (1034, 2, '_news_seed_wanfeng', '如果有按钮能暂停，读得慢的人就不用等整条再播一遍了。')
+)
+INSERT INTO article_comments(article_id,user_id,body,created_at,seed_key)
+SELECT a.id,u.id,d.body,a.published_at + (d.position + 1) * interval '1 hour',
+       'reader-demo:' || a.id || ':' || d.position
+FROM demo_comments d
+JOIN articles a ON a.id=d.article_id AND NOT a.archived
+JOIN users u ON u.username=d.username AND NOT u.login_enabled
+ON CONFLICT (seed_key) DO NOTHING;

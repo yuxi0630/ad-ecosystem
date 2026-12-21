@@ -4,11 +4,15 @@ import { registerAccount } from "../../api/auth.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import ApplicationFields from "../members/ApplicationFields.jsx";
 import Icon from "../../components/Icon.jsx";
+import "../../../../../shared/ui/password-visibility.css";
+import "./auth.css";
+
 export default function AuthPage({ register }) {
   const [data, setData] = useState({ role: "ADVERTISER", application: {} }),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [success, setSuccess] = useState("");
+    [success, setSuccess] = useState(false),
+    [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
   async function submit(e) {
@@ -18,7 +22,7 @@ export default function AuthPage({ register }) {
     try {
       if (register) {
         await registerAccount(data);
-        setSuccess("注册成功，申请已进入待审核。请登录。");
+        setSuccess(true);
       } else {
         await login({ username: data.username, password: data.password });
         navigate("/");
@@ -30,65 +34,79 @@ export default function AuthPage({ register }) {
     }
   }
   return (
-    <main className="public">
-      <div className="auth-brand"><span className="brand-icon"><Icon name="brand" size={20} /></span>广告管理平台</div>
-      <section className={"auth card" + (register ? " auth-register" : "")}>
+    <main className={"auth-page" + (register ? " auth-page-register" : "")}>
+      <section className="auth-panel">
+        <div className="auth-brand"><span className="brand-icon"><Icon name="brand" size={20} /></span>广告管理平台</div>
+        {!success && <nav className="auth-nav" aria-label="平台账号">
+          <NavLink to="/login">登录</NavLink>
+          <NavLink to="/register">注册</NavLink>
+        </nav>}
         <h1>{register ? "注册与会员入驻" : "登录平台"}</h1>
         {success ? (
           <>
-            <p role="status">{success}</p>
-            <NavLink to="/login">前往登录 →</NavLink>
+            <p className="auth-notice" role="status">注册成功，入驻申请已提交。登录后可查看审核状态。</p>
+            <NavLink className="auth-submit" to="/login">前往登录</NavLink>
           </>
         ) : (
           <form onSubmit={submit}>
-            <label>
-              用户名
-              <input
-                required
-                pattern="[A-Za-z0-9_]{3,64}"
-                title="3–64位字母、数字或下划线"
-                autoComplete="username"
-                value={data.username || ""}
-                onChange={(e) => setData({ ...data, username: e.target.value })}
-              />
-            </label>
-            <label>
-              密码
-              <input
-                required
-                type="password"
-                minLength={register ? 6 : 1}
-                maxLength={72}
-                autoComplete={register ? "new-password" : "current-password"}
-                placeholder={register ? "至少6位，最多72字节" : ""}
-                value={data.password || ""}
-                onChange={(e) => setData({ ...data, password: e.target.value })}
-              />
-            </label>
-            {register && (
-              <>
-                <label>
-                  合作身份
-                  <select
-                    value={data.role}
-                    onChange={(e) => setData({ ...data, role: e.target.value })}
-                  >
-                    <option value="ADVERTISER">广告投放商</option>
-                    <option value="PUBLISHER">广告位提供者</option>
-                  </select>
-                </label>
-                <ApplicationFields
-                  value={data.application}
-                  setValue={(a) => setData({ ...data, application: a })}
+            <div className="auth-credentials">
+              <label>
+                用户名
+                <input
+                  name="username"
+                  required
+                  pattern="[A-Za-z0-9_]{3,64}"
+                  maxLength={64}
+                  title="3–64 位字母、数字或下划线"
+                  autoComplete="username"
+                  placeholder={register ? "3–64 位字母、数字或下划线" : "输入用户名"}
+                  value={data.username || ""}
+                  onChange={(e) => setData({ ...data, username: e.target.value })}
                 />
-              </>
+              </label>
+              <div className="auth-password">
+                <label htmlFor="platform-password">
+                  密码
+                  <input
+                    id="platform-password"
+                    name="password"
+                    required
+                    type={showPassword ? "text" : "password"}
+                    minLength={register ? 6 : 1}
+                    maxLength={72}
+                    autoComplete={register ? "new-password" : "current-password"}
+                    placeholder={register ? "至少 6 个字符" : "输入密码"}
+                    value={data.password || ""}
+                    onChange={(e) => setData({ ...data, password: e.target.value })}
+                  />
+                </label>
+                <button className="auth-password-toggle password-visibility" type="button"
+                  aria-label={showPassword ? "隐藏密码" : "显示密码"} aria-controls="platform-password"
+                  data-password-visible={showPassword} onClick={() => setShowPassword(value => !value)} />
+              </div>
+            </div>
+            {register && (
+              <fieldset className="auth-application">
+                <legend>入驻信息</legend>
+                <fieldset className="auth-role">
+                  <legend>合作身份</legend>
+                  <div>
+                    {[["ADVERTISER", "广告投放商"], ["PUBLISHER", "广告位提供者"]].map(([role, label]) =>
+                      <label key={role}><input type="radio" name="role" value={role} checked={data.role === role}
+                        onChange={() => setData({ ...data, role })} />{label}</label>)}
+                  </div>
+                </fieldset>
+                <div className="auth-website">
+                  <ApplicationFields value={data.application} setValue={(application) => setData({ ...data, application })} />
+                </div>
+              </fieldset>
             )}
             {error && (
-              <p className="error" role="alert">
+              <p className="auth-notice auth-error" role="alert">
                 {error}
               </p>
             )}
-            <button disabled={busy}>
+            <button className="auth-submit" type="submit" disabled={busy}>
               {busy
                 ? "正在提交…"
                 : register
@@ -97,12 +115,6 @@ export default function AuthPage({ register }) {
             </button>
           </form>
         )}
-        <p className="auth-switch">
-          {register ? "已有账号？" : "尚未加入？"}{" "}
-          <NavLink to={register ? "/login" : "/register"}>
-            {register ? "返回登录" : "注册与入驻"}
-          </NavLink>
-        </p>
       </section>
     </main>
   );

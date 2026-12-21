@@ -15,19 +15,16 @@ export function useActivity(user) {
   async function saveProfile(name, bio) {
     const result = await mutate('profile', { name, bio });
     setProfile({ name: result.nickname, bio: result.bio });
-    return true;
   }
 
   async function addComment(postId, body) {
     await mutate('comments', { postId, body });
     setComments(await getData('comments'));
-    return true;
   }
 
   async function removeComment(id) {
     await mutate('comments/' + encodeURIComponent(id), undefined, 'DELETE');
     setComments(current => current.filter(comment => comment.id !== id));
-    return true;
   }
 
   async function publishPost(body, category, cover) {

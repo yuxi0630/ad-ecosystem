@@ -1,6 +1,6 @@
-import { fields } from "./fields.js";
+import { websiteFields } from "./fields.js";
 export default function ApplicationFields({ value, setValue }) {
-  return fields.map(([key, label, max]) => (
+  return websiteFields.map(([key, label, max]) => (
     <label key={key}>
       {label}
       <input
