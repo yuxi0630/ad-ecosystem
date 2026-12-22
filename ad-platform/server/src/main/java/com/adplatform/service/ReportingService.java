@@ -1,7 +1,8 @@
 package com.adplatform.service;
 
 import com.adplatform.dao.*;
-import com.adplatform.dao.ReportingDao.*;
+import com.adplatform.dao.ReportingDao.Scope;
+import com.adplatform.model.ReportingFilter;
 import java.time.*;
 import java.util.*;
 import org.slf4j.*;
@@ -25,21 +26,21 @@ public class ReportingService {
         this.members = members;
     }
 
-    public List<Map<String,Object>> statistics(Authentication user,Filter filter,boolean daily) {
+    public List<Map<String,Object>> statistics(Authentication user,ReportingFilter filter,boolean daily) {
         return dao.statistics(scope(user), dates(filter), daily);
     }
 
-    public List<Map<String,Object>> charges(Authentication user, Filter filter) {
+    public List<Map<String,Object>> charges(Authentication user, ReportingFilter filter) {
         return dao.charges(scope(user), dates(filter));
     }
 
-    private Filter dates(Filter filter) {
+    private ReportingFilter dates(ReportingFilter filter) {
         LocalDate to = filter.to() == null ? LocalDate.now(ZONE) : filter.to();
         LocalDate from = filter.from() == null ? to.minusDays(29) : filter.from();
         if (from.isAfter(to) || from.plusYears(1).isBefore(to)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"查询日期范围无效");
         }
-        return new Filter(from,to,filter.ad(),filter.media(),filter.slot());
+        return new ReportingFilter(from,to,filter.ad(),filter.media(),filter.slot());
     }
 
     public List<Map<String,Object>> settlements(Authentication user) { return dao.settlements(scope(user)); }

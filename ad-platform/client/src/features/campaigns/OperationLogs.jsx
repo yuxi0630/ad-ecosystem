@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { request } from '../../api/request.js';
 import { useOperationLogs } from '../../hooks/useOperationLogs.js';
 import Badge from '../../components/Badge.jsx';
+import DateField from '../../components/DateField.jsx';
+import { formatDateTime } from '../../utils.js';
 
 const inputs = {
   operatorId: '操作人员编号', module: '模块', action: '操作类型', traceId: '追踪标识',
   startTime: '开始时间', endTime: '结束时间'
 };
 const results = { SUCCESS: '成功', FAILURE: '失败' };
-const localTime = value => new Date(value).toLocaleString();
 
 export default function OperationLogs() {
   const [filters, setFilters] = useState({});
@@ -39,8 +40,9 @@ export default function OperationLogs() {
       setFilters(values);
     }}>
       {Object.entries(inputs).map(([name, label]) => <label key={name}>{label}
-        <input name={name} type={name.endsWith('Time') ? 'datetime-local' : name === 'operatorId' ? 'number' : 'text'}
-          min={name === 'operatorId' ? 1 : undefined} maxLength={64} />
+        {name.endsWith('Time') ? <DateField name={name} type="datetime-local" />
+          : <input name={name} type={name === 'operatorId' ? 'number' : 'text'}
+            min={name === 'operatorId' ? 1 : undefined} maxLength={64} />}
       </label>)}
       <label>操作结果<select name="result"><option value="">全部</option>
         {Object.entries(results).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
@@ -53,7 +55,7 @@ export default function OperationLogs() {
         <thead><tr><th>操作 / 对象</th><th>操作人员 / 时间</th><th>操作结果</th><th>操作</th></tr></thead>
         <tbody>{items.map(row => <tr key={row.id}>
           <td><strong>{row.module} / {row.action}</strong><small>{row.targetId || '—'}</small></td>
-          <td>{row.operator || row.operatorRole}<small>{localTime(row.time)}</small></td>
+          <td>{row.operator || row.operatorRole}<small>{formatDateTime(row.time)}</small></td>
           <td><Badge value={row.result} label={results[row.result]} /></td>
           <td><button className="secondary" onClick={() => openDetail(row.id)}>详情</button></td>
         </tr>)}</tbody>
@@ -67,14 +69,16 @@ export default function OperationLogs() {
       </div>
     </section>
     {detail && <div className="overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="操作日志详情">
-      <h2>操作日志详情</h2>
+      <div className="dialog-heading">
+        <h2>操作日志详情</h2>
+        <button className="dialog-dismiss" type="button" aria-label="关闭" onClick={() => setDetail(null)}>×</button>
+      </div>
       <p>{detail.module} / {detail.action} · {results[detail.result]}</p>
       <p>操作人员 {detail.operator || '系统'}（{detail.operatorRole}）</p>
       <p>操作对象 {detail.targetId || '—'}</p>
-      <p>{localTime(detail.time)}</p>
+      <p>{formatDateTime(detail.time)}</p>
       {detail.description && <p>{detail.description}</p>}
       <p>追踪标识 {detail.traceId}</p>
-      <button className="secondary" onClick={() => setDetail(null)}>关闭</button>
     </section></div>}
   </>;
 }

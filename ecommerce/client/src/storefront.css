@@ -23,7 +23,7 @@
 .shop-utility nav { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0 17px; margin-left: auto; font-size: inherit; }
 .shop-utility nav :is(a, button) { display: inline-flex; align-items: center; min-height: 40px; color: inherit; padding: 4px 0; background: transparent; border: 0; overflow-wrap: anywhere; }
 .shop-utility nav :is(a, button):hover { color: white; }
-.shop-utility :focus-visible, .hero-banner :focus-visible { outline: 2px solid #e1eddd; outline-offset: 2px; }
+.shop-utility :is(a, button):focus-visible, .hero-banner :is(a, button):focus-visible { outline: 2px solid #e1eddd; outline-offset: 2px; }
 
 .shop-header { display: block; max-width: none; padding: 0; border: 0; background: #fff; }
 .shop-header-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 390px); align-items: center; gap: clamp(20px, 5vw, 62px); min-height: 64px; }
@@ -35,7 +35,6 @@
 .shop-primary-nav a[aria-current] { font-weight: 700; }
 .header-search { display: flex; }
 .header-search input { flex: 1; min-width: 0; padding: 8px 11px; color: var(--shop-ink); background: #fff; border: 1px solid var(--shop-line); border-right: 0; border-radius: 7px 0 0 7px; font-size: 13px; }
-.header-search input:focus { border-color: var(--shop-brand); outline: none; }
 .header-search button { flex-shrink: 0; padding: 6px 15px; border: 0; border-radius: 0 7px 7px 0; background: var(--shop-pine); color: #fff; white-space: nowrap; font-size: 13px; }
 .header-search button:focus-visible { outline-color: #e1eddd; outline-offset: -4px; }
 .shop-navigation { display: block; background: #fff; border-top: 1px solid #eeefe9; }
@@ -191,12 +190,11 @@ main { min-height: 64vh; padding-block: 22px 48px; }
 .account-fields--contact { grid-template-columns: minmax(96px, .44fr) minmax(0, 1fr); }
 .account-password { position: relative; }
 .account--auth .account-password input { padding-inline-end: 57px; }
-.account--auth :is(input, select):focus { border-color: #387e60; outline: none; }
 .account-password button {
   position: absolute; bottom: 2px; right: 2px; height: 39px; padding: 0 10px;
   background: transparent; color: var(--shop-brand); font-size: 12px;
 }
-a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid #387e60; outline-offset: 2px; }
+a:focus-visible, button:focus-visible { outline: 2px solid #387e60; outline-offset: 2px; }
 
 @media (max-width: 940px) {
   .mall-hero { grid-template-columns: minmax(0, 1fr); }

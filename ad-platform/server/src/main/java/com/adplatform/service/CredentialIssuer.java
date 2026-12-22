@@ -6,7 +6,6 @@ import java.security.*;
 import java.util.*;
 import javax.crypto.Cipher;
 import javax.crypto.spec.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -15,27 +14,26 @@ import org.springframework.web.server.ResponseStatusException;
 public class CredentialIssuer {
     private static final SecureRandom RANDOM = new SecureRandom();
     private final CredentialDao dao;
-    private final String encryptionKey;
+    private final PlatformCredentialKey encryptionKey;
 
-    public CredentialIssuer(CredentialDao dao, @Value("${app.credential-key}") String encryptionKey) {
+    public CredentialIssuer(CredentialDao dao, PlatformCredentialKey encryptionKey) {
         this.dao = dao;
         this.encryptionKey = encryptionKey;
     }
 
-    public Map<String, Object> issue(long memberId) {
+    public void issue(long memberId) {
         var existing = dao.credential(memberId);
         UUID siteId = existing == null ? UUID.randomUUID() : existing.siteId();
         String apiKey = randomToken();
         String secret = randomToken();
         dao.credential(memberId, siteId, apiKey, encrypt(secret));
-        return Map.of("siteId", siteId, "apiKey", apiKey, "apiSecret", secret);
     }
 
     public byte[] decrypt(String ciphertext) throws GeneralSecurityException {
         String[] parts = ciphertext.split(":", 2);
         var base64 = Base64.getDecoder();
         var cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, aesKey(), new GCMParameterSpec(128, base64.decode(parts[0])));
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey.forAlgorithm("AES"), new GCMParameterSpec(128, base64.decode(parts[0])));
         return cipher.doFinal(base64.decode(parts[1]));
     }
 
@@ -44,18 +42,12 @@ public class CredentialIssuer {
             byte[] iv = new byte[12];
             RANDOM.nextBytes(iv);
             var cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, aesKey(), new GCMParameterSpec(128, iv));
+            cipher.init(Cipher.ENCRYPT_MODE, encryptionKey.forAlgorithm("AES"), new GCMParameterSpec(128, iv));
             var base64 = Base64.getEncoder();
             return base64.encodeToString(iv) + ":" + base64.encodeToString(cipher.doFinal(secret.getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException | IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "请配置32字节 Base64 凭证加密密钥");
+        } catch (GeneralSecurityException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "暂时无法加密站点凭证", e);
         }
-    }
-
-    private SecretKeySpec aesKey() {
-        byte[] key = Base64.getDecoder().decode(encryptionKey);
-        if (key.length != 32) throw new IllegalArgumentException("Invalid key length");
-        return new SecretKeySpec(key, "AES");
     }
 
     private static String randomToken() {

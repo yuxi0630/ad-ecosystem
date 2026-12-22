@@ -1,11 +1,13 @@
 import OperationLogs from "../features/campaigns/OperationLogs.jsx";
 import BusinessPage from "../features/campaigns/BusinessPage.jsx";
+import AdsPage from "../features/campaigns/AdsPage.jsx";
 import { Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth.js";
 import { roleHome } from "../constants.js";
 import ProtectedRoute from "./ProtectedRoute.jsx";
 import ConsoleLayout from "./ConsoleLayout.jsx";
 import AuthPage from "../features/account/AuthPage.jsx";
+import MerchantAuthorization from "../features/account/MerchantAuthorization.jsx";
 import Dashboard from "../pages/Dashboard.jsx";
 import Profile from "../features/account/Profile.jsx";
 import Forbidden from "../pages/Forbidden.jsx";
@@ -24,6 +26,7 @@ function Home() {
 export default function AppRoutes() {
   return (
     <Routes>
+      <Route path="/connect" element={<MerchantAuthorization />} />
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<AuthPage key="login" />} />
         <Route
@@ -43,7 +46,7 @@ export default function AppRoutes() {
           <Route index element={<Dashboard />} />
           <Route path="members" element={<MemberList />} />
           <Route path="members/:id" element={<MemberPage admin />} />
-          <Route path="ads" element={<BusinessPage key="ads" kind="ads" />} />
+          <Route path="ads" element={<AdsPage />} />
 <Route path="slots" element={<BusinessPage key="slots" kind="slots" />} />
 <Route path="interests" element={<BusinessPage key="interests" kind="interests" />} />
 <Route path="reports" element={<BusinessPage key="reports" kind="reports" />} />
@@ -54,7 +57,7 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute roles={["ADVERTISER"]} />}>
         <Route path="/advertiser" element={<ConsoleLayout />}>
           <Route index element={<Dashboard />} />
-          <Route path="ads" element={<BusinessPage key="ads" kind="ads" />} />
+          <Route path="ads" element={<AdsPage />} />
 <Route path="reports" element={<BusinessPage key="reports" kind="reports" />} />
 <Route path="settlements" element={<BusinessPage key="settlements" kind="settlements" />} /><Route path="*" element={<NotFound />} />
         </Route>

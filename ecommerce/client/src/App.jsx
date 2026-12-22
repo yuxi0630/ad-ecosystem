@@ -9,6 +9,7 @@ import Merchant from './features/merchant/Merchant.jsx';
 import { advertising } from './api/advertising.js';
 import './styles.css';
 import './storefront.css';
+import '../../../shared/ui/field-focus.css';
 function Guard({ children, merchant = false }) {
   const { user, loading } = useShopSession();
   if (loading) return <p>加载中…</p>;

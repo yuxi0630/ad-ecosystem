@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { adSchedulePayload, defaultAdSchedule } from './adSchedule.js';
+import '../../../../../shared/ui/dialog-dismiss.css';
 
 export function MerchantDialog({ mode, product, categories, tags, resource, close, complete }) {
   const element = useRef(null);
   const [saving, setSaving] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const [scheduleError, setScheduleError] = useState('');
+  const [schedule] = useState(defaultAdSchedule);
   const [requestId] = useState(() => mode === 'ad' ? crypto.randomUUID() : null);
   const [selectedTags, setSelectedTags] = useState(product?.tags ?? []);
   const isAd = mode === 'ad';
@@ -19,6 +23,17 @@ export function MerchantDialog({ mode, product, categories, tags, resource, clos
   async function submit(event) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
+    setScheduleError('');
+    if (isAd) {
+      try {
+        Object.assign(fields, adSchedulePayload(fields.startDate, fields.endDate));
+        delete fields.startDate;
+        delete fields.endDate;
+      } catch (error) {
+        setScheduleError(error.message);
+        return;
+      }
+    }
     setSaving(true);
     setAttempted(true);
     try {
@@ -37,9 +52,9 @@ export function MerchantDialog({ mode, product, categories, tags, resource, clos
   return <dialog className="ops-dialog" ref={element} aria-labelledby="ops-dialog-title"
     onCancel={event => { event.preventDefault(); if (!saving) close(); }}>
     <form onSubmit={submit}>
-      <div className="ops-dialog-heading">
-        <div><h2 id="ops-dialog-title">{title}</h2>{isAd && <p>推广商品 · {product.name}</p>}</div>
-        <button className="ops-close" type="button" aria-label="关闭" onClick={close} disabled={saving}>×</button>
+      <div className="ops-dialog-heading dialog-heading">
+        <h2 id="ops-dialog-title">{title}</h2>
+        <button className="dialog-dismiss" type="button" aria-label="关闭" onClick={close} disabled={saving}>×</button>
       </div>
       <div className="ops-dialog-body">
         {deleting ? <p>确定删除「{product.name}」？删除后商品将从商城和运营列表中移除。</p> : <>
@@ -53,6 +68,10 @@ export function MerchantDialog({ mode, product, categories, tags, resource, clos
                 <option value="CPM">CPM · 按千次曝光</option></select></label>
               <label>预算（元）<input required type="number" name="totalBudget" min="0.01" step="0.01" defaultValue="1000" /></label>
               <label>单价（元）<input required type="number" name="unitPrice" min="0.0001" step="0.0001" defaultValue="1" /></label>
+            </div>
+            <div className="ops-field-grid ops-schedule">
+              <label>投放开始日期<input required type="date" name="startDate" defaultValue={schedule.startDate} /></label>
+              <label>投放结束日期<input required type="date" name="endDate" defaultValue={schedule.endDate} /></label>
             </div>
           </> : <>
             <div className="ops-field-grid">
@@ -83,7 +102,7 @@ export function MerchantDialog({ mode, product, categories, tags, resource, clos
             {(categories.error || tags.error) && <p className="ops-feedback" role="alert">{categories.error || tags.error}</p>}
           </>}
         </>}
-        {attempted && resource.error && <p className="ops-feedback" role="alert">{resource.error}</p>}
+        {(scheduleError || (attempted && resource.error)) && <p className="ops-feedback" role="alert">{scheduleError || resource.error}</p>}
       </div>
       <div className="ops-dialog-footer">
         <button className="ops-neutral" type="button" onClick={close} disabled={saving}>取消</button>

@@ -1,0 +1,6 @@
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):focus {
+  border-color: var(--field-focus-color, #3568be);
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  box-shadow: none;
+}

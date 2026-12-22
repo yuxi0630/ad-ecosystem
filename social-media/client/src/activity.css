@@ -187,7 +187,7 @@
   font-size: 14px;
   resize: vertical;
 }
-.compose-entry textarea:focus { outline: none; border-color: #e89b71; background: #fffaf7; }
+.compose-entry textarea:focus { background: #fffaf7; }
 .compose-controls { display: flex; align-items: center; gap: 9px; padding-left: 50px; }
 .compose-controls small { margin-left: auto; white-space: nowrap; }
 .compose-controls select, .compose-add-image { border: 0; border-radius: 5px; background: #fff; padding: 5px 3px; font-size: 13px; color: #4b5260; }
@@ -216,7 +216,6 @@
   border-radius: 8px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 400;
 }
 .auth-form input::placeholder { color: #89776e; }
-.auth-form :is(input, select):focus { border-color: #9b3420; outline: none; }
 .auth-password { position: relative; min-width: 0; }
 .auth-password input { padding-inline-end: 55px; }
 .auth-password button { position: absolute; right: 2px; bottom: 2px; height: 39px; padding-inline: 9px; background: transparent; color: #9b3420; font-size: 12px; }

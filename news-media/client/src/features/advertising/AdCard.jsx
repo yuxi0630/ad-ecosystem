@@ -1,8 +1,9 @@
-import { useAd } from '../../hooks/useAd.js';
+import { useAd } from '../../../../../shared/ui/useAd.js';
 import { advertising } from '../../api/advertising.js';
+import { request } from '../../api/request.js';
 
 export default function AdCard({ banner = false, category = '' }) {
-  const { data, ref } = useAd(banner ? 'banner' : 'sidebar', category);
+  const { data, ref } = useAd(advertising, request, banner ? 'banner' : 'sidebar', category);
   if (!data) return <div className="ad-empty">广告位暂空</div>;
   function track(event) {
     if (event.nativeEvent.isTrusted && data.deliveryId) advertising.trackClick(data.deliveryId);

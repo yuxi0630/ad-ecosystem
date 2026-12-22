@@ -1,8 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
-import { advertising } from '../api/advertising.js';
-import { request } from '../api/request.js';
 
-export function useAd(slot, category) {
+export function useAd(advertising, request, slot, category) {
   const [data, setData] = useState(null);
   const ref = useRef(null);
   useEffect(() => {
@@ -11,13 +9,13 @@ export function useAd(slot, category) {
       if (active) setData(value);
     });
     return () => { active = false; };
-  }, [slot, category]);
+  }, [advertising, slot, category]);
 
   useEffect(() => {
     if (!data?.deliveryId || !ref.current) return;
     request('/auth/csrf').catch(() => {});
     return advertising.trackImpression(ref.current, data.deliveryId);
-  }, [data]);
+  }, [advertising, data, request]);
 
   return { data, ref };
 }

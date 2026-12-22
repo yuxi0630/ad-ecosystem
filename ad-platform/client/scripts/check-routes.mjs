@@ -53,7 +53,7 @@ try {
     ["/admin/interests", "ADMIN", "用户兴趣档案"],
     ["/admin/logs", "ADMIN", "操作日志"],
     ["/admin/reports", "ADMIN", "统计报表"],
-    ["/advertiser/ads", "ADVERTISER", "广告管理"],
+    ["/advertiser/ads", "ADVERTISER", "<h1>投放管理</h1>"],
     ["/publisher/slots", "PUBLISHER", "广告位管理"],
     ["/publisher/settlements", "PUBLISHER", "历史结算"],
     ["/admin/members/12", "ADMIN", "正在加载"],
@@ -83,7 +83,18 @@ try {
   ])
     assert.equal(render(path, role), "", path + " must redirect");
   assert.ok(render("/admin", null, true).includes("正在检查登录状态"));
-  console.log("Passed 34 route, role and session rendering checks.");
+  const { default: AdEditor } = await server.ssrLoadModule(
+    "/src/features/campaigns/AdEditor.jsx",
+  );
+  const editor = renderToString(React.createElement(AdEditor, {
+    ad: {
+      title: "测试广告", description: "广告文案", productId: 42,
+      imageUrl: "https://example.test/ad.jpg", billingType: "CPC",
+      unitPrice: 1, totalBudget: 100, startTime: "2026-12-23", endTime: "2026-12-24",
+    },
+  }));
+  assert.match(editor, /商品标识<input(?=[^>]*readonly="")(?=[^>]*value="42")[^>]*>/i);
+  console.log("Passed 34 route, role and session checks and the ad product ID read-only check.");
 } finally {
   await server.close();
 }

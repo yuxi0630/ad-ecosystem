@@ -10,9 +10,12 @@ import Icon from './components/Icon.jsx';
 import AuthPage from './features/auth/AuthPage.jsx';
 import AccountMenu from './features/auth/AccountMenu.jsx';
 import { useAuth } from './hooks/useAuth.js';
+import { request } from './api/request.js';
+import MediaAdConnection from '../../../shared/ui/MediaAdConnection.jsx';
 import './styles.css';
 import './media.css';
 import './activity.css';
+import '../../../shared/ui/field-focus.css';
 function Category() {
   const { category } = useParams();
   return <Navigate replace to={'/?category=' + encodeURIComponent(category)} />;
@@ -52,12 +55,15 @@ function Site({ auth }) {
     <Route path="/profile" element={<RequireMember auth={auth}><Profile activity={activity} reactions={reactions} /></RequireMember>} />
     <Route path="/login" element={<AuthPage key="login" auth={auth} />} />
     <Route path="/register" element={<AuthPage key="register" auth={auth} register />} />
+    <Route path="/ad-platform" element={<MediaAdConnection request={request} />} />
     <Route path="*" element={<section className="empty">页面不存在，<Link to="/">返回首页</Link></section>} />
   </Routes></main></>;
 }
 
 export default function App() {
-  useEffect(() => { advertising.initializePersonalization(); }, []);
+  useEffect(() => {
+    if (window.location.pathname !== '/ad-platform') advertising.initializePersonalization();
+  }, []);
   const auth = useAuth();
   return <BrowserRouter><Site key={auth.user?.id || 'guest'} auth={auth} /></BrowserRouter>;
 }

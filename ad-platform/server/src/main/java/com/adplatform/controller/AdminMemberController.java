@@ -58,8 +58,8 @@ public class AdminMemberController {
   }
 
   @PostMapping("/api/admin/members/{id}/credentials")
-  public Map<String, Object> generate(@PathVariable long id) {
-    return credentials.generate(id);
+  public void generate(@PathVariable long id) {
+    credentials.generate(id);
   }
 
   @DeleteMapping("/api/admin/members/{id}/credentials")

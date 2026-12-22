@@ -1,5 +1,6 @@
 package com.adplatform.dao;
 
+import com.adplatform.model.ReportingFilter;
 import java.time.LocalDate;
 import java.util.*;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -8,11 +9,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ReportingDao {
     public record Scope(Long advertiser, UUID media, boolean publisher, boolean administrator) {}
-    public record Filter(LocalDate from, LocalDate to, Long ad, UUID media, Long slot) {}
     private final NamedParameterJdbcTemplate db;
     public ReportingDao(NamedParameterJdbcTemplate db) { this.db = db; }
 
-    public List<Map<String,Object>> statistics(Scope scope, Filter filter, boolean daily) {
+    public List<Map<String,Object>> statistics(Scope scope, ReportingFilter filter, boolean daily) {
         String groupBy = daily ? "f.date" : "f.date,f.ad_id,f.media_site_id,f.slot_id";
         String select = daily ? "f.date" : """
             f.date,f.ad_id AS "adId", f.media_site_id AS "mediaSiteId",f.slot_id AS "slotId",
@@ -53,7 +53,7 @@ public class ReportingDao {
             """.formatted(select,money) + conditions + " GROUP BY " + groupBy + " ORDER BY " + groupBy + " DESC",args);
     }
 
-    public List<Map<String,Object>> charges(Scope scope, Filter filter) {
+    public List<Map<String,Object>> charges(Scope scope, ReportingFilter filter) {
         var conditions = new StringBuilder(" WHERE TRUE");
         var args = new HashMap<String,Object>();
         condition(conditions,args,"(b.charged_at AT TIME ZONE 'Asia/Shanghai')::date >= :from","from",filter.from());

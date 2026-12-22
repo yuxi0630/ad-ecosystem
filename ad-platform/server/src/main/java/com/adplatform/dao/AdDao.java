@@ -1,6 +1,7 @@
 package com.adplatform.dao;
 
 import com.adplatform.dto.AdRequests.*;
+import com.adplatform.dto.AdminAd;
 import com.adplatform.model.Ad;
 import java.sql.Array;
 import java.time.OffsetDateTime;
@@ -27,9 +28,27 @@ public class AdDao {
 
     public AdDao(JdbcTemplate db) { this.db = db; }
 
-    public List<Ad> list(Long member) {
-        if (member == null) return db.query("SELECT * FROM ads ORDER BY id DESC", ROW);
-        return db.query("SELECT * FROM ads WHERE advertiser_id=? ORDER BY id DESC", ROW, member);
+    public List<AdminAd> adminList() {
+        return db.query("""
+            SELECT a.*, m.website_name AS applicant_website, account.username AS advertiser_username
+            FROM ads a
+            JOIN members m ON m.id = a.advertiser_id
+            JOIN accounts account ON account.id = m.account_id
+            WHERE a.audit_status NOT IN ('WITHDRAWN', 'DELETED')
+            ORDER BY a.id DESC
+            """, (rs, row) -> new AdminAd(ROW.mapRow(rs, row), rs.getString("applicant_website"),
+                rs.getString("advertiser_username"), rs.getObject("submission_id") != null));
+    }
+
+    public List<Ad> list(long member) {
+        return db.query("SELECT * FROM ads WHERE advertiser_id=? AND audit_status NOT IN ('WITHDRAWN', 'DELETED') ORDER BY id DESC", ROW, member);
+    }
+
+    public boolean hasCurrentAd(UUID site, long product, long exceptId) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM ads WHERE site_id=? AND product_id=? AND id<>?
+                AND audit_status IN ('DRAFT','PENDING','APPROVED'))
+            """, Boolean.class, site, product, exceptId));
     }
 
     public Ad get(long id, boolean lock) {
@@ -83,10 +102,10 @@ public class AdDao {
 
     public void edit(long id, Creative creative, CatalogProduct product) {
         db.update("""
-            UPDATE ads SET product_id=?,title=?,description=?,image_url=?,target_url=?,category=?,tags=?,
+            UPDATE ads SET title=?,description=?,image_url=?,target_url=?,category=?,tags=?,
                 billing_type=?,unit_price=?,total_budget=?,start_time=?,end_time=?,audit_status='DRAFT',
                 delivery_status='INACTIVE',reason=NULL,slot_format=?,creative_size=? WHERE id=?
-            """, product.productId(), creative.title(), creative.description(), creative.imageUrl(), product.targetUrl(),
+            """, creative.title(), creative.description(), creative.imageUrl(), product.targetUrl(),
             product.category(), product.tags().toArray(String[]::new), creative.billingType(), creative.unitPrice(),
             creative.totalBudget(), creative.startTime(), creative.endTime(),creative.slotFormat(),creative.creativeSize(),id);
     }

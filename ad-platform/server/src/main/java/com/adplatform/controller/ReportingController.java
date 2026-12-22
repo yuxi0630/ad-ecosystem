@@ -1,7 +1,7 @@
 package com.adplatform.controller;
 
-import com.adplatform.dao.ReportingDao.Filter;
 import com.adplatform.dto.ApiResult;
+import com.adplatform.model.ReportingFilter;
 import com.adplatform.service.ReportingService;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -19,14 +19,14 @@ public class ReportingController {
         @RequestParam(required = false) LocalDate from,@RequestParam(required = false) LocalDate to,
         @RequestParam(required = false) Long adId,@RequestParam(required = false) UUID mediaSiteId,
         @RequestParam(required = false) Long slotId,@RequestParam(defaultValue = "false") boolean daily) {
-        return ApiResult.success(service.statistics(user,new Filter(from,to,adId,mediaSiteId,slotId),daily));
+        return ApiResult.success(service.statistics(user,new ReportingFilter(from,to,adId,mediaSiteId,slotId),daily));
     }
 
     @GetMapping("/statistics/charges")
     public ApiResult<?> charges(Authentication user, @RequestParam(required = false) LocalDate from,
         @RequestParam(required = false) LocalDate to, @RequestParam(required = false) Long adId,
         @RequestParam(required = false) UUID mediaSiteId, @RequestParam(required = false) Long slotId) {
-        return ApiResult.success(service.charges(user,new Filter(from,to,adId,mediaSiteId,slotId)));
+        return ApiResult.success(service.charges(user,new ReportingFilter(from,to,adId,mediaSiteId,slotId)));
     }
 
     @GetMapping("/settlements")

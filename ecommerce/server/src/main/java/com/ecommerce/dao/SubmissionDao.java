@@ -19,7 +19,7 @@ public class SubmissionDao {
     }
 
     public List<Submission> list(long merchant) {
-        return db.query("SELECT * FROM ad_submissions WHERE merchant_id=? ORDER BY created_at DESC",
+        return db.query("SELECT * FROM ad_submissions WHERE merchant_id=? AND audit_status NOT IN ('WITHDRAWN', 'DELETED') ORDER BY created_at DESC",
                         (rs, row) -> rowMapper(rs), merchant);
     }
 
@@ -32,9 +32,9 @@ public class SubmissionDao {
         return find(id, merchant);
     }
 
-    public void refresh(UUID id, long merchant, String state, String reason) {
-        db.update("UPDATE ad_submissions SET audit_status=?,reason=? WHERE id=? AND merchant_id=?",
-                  state, reason, id, merchant);
+    public void refresh(Submission submission, String state, String reason) {
+        db.update("UPDATE ad_submissions SET audit_status=?,reason=? WHERE id=? AND merchant_id=? AND audit_status=?",
+                  state, reason, submission.id(), submission.merchantId(), submission.auditStatus());
     }
 
     private static Submission rowMapper(java.sql.ResultSet rs) throws java.sql.SQLException {

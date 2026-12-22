@@ -1,5 +1,6 @@
 package com.socialmedia.service;
 
+import com.adecosystem.connection.SiteConnection;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
@@ -23,17 +24,23 @@ public class PlatformClient {
     private final String base;
     private final String apiKey;
     private final String secret;
+    private final SiteConnection connection;
 
     public PlatformClient(ObjectMapper mapper, @Value("${PLATFORM_API_URL:http://127.0.0.1:8082}") String base,
-                          @Value("${SITE_API_KEY:}") String apiKey, @Value("${SITE_API_SECRET:}") String secret) {
+                          @Value("${SITE_API_KEY:}") String apiKey, @Value("${SITE_API_SECRET:}") String secret,
+                          SiteConnection connection) {
         this.mapper = mapper;
         this.base = base.replaceAll("/+$", "");
         this.apiKey = apiKey;
         this.secret = secret;
+        this.connection = connection;
     }
 
     public JsonNode call(String method, String path, Object payload) {
-        if (apiKey.isBlank() || secret.isBlank()) throw unavailable("站点凭证未配置");
+        var authorized = connection.credential();
+        String requestKey = authorized == null ? apiKey : authorized.apiKey();
+        String requestSecret = authorized == null ? secret : authorized.secret();
+        if (requestKey.isBlank() || requestSecret.isBlank()) throw unavailable("请先授权连接广告平台");
         String trace = MDC.get("traceId");
         if (trace == null) trace = UUID.randomUUID().toString();
         try {
@@ -44,11 +51,11 @@ public class PlatformClient {
             var hash = MessageDigest.getInstance("SHA-256").digest(body);
             String canonical = String.join("\n", method, path, timestamp, nonce, trace, hex.formatHex(hash));
             var signer = Mac.getInstance("HmacSHA256");
-            signer.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            signer.init(new SecretKeySpec(requestSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             String signature = hex.formatHex(signer.doFinal(canonical.getBytes(StandardCharsets.UTF_8)));
             var request = HttpRequest.newBuilder(URI.create(base + path))
                 .timeout(Duration.ofSeconds(4)).header("Content-Type", "application/json")
-                .header("X-Api-Key", apiKey).header("X-Site-Timestamp", timestamp).header("X-Site-Nonce", nonce)
+                .header("X-Api-Key", requestKey).header("X-Site-Timestamp", timestamp).header("X-Site-Nonce", nonce)
                 .header("X-Site-Signature", signature).header("X-Trace-Id", trace)
                 .method(method, HttpRequest.BodyPublishers.ofByteArray(body)).build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());

@@ -1,6 +1,7 @@
 package com.newsmedia.dao;
 
 import com.newsmedia.dto.RegistrationContact;
+import com.newsmedia.model.Reader;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +18,6 @@ public class ReaderDao {
         SELECT ad_subject,registration_channel,registration_recipient FROM users
         WHERE login_enabled AND registration_recipient IS NOT NULL AND NOT registration_contact_published
         """;
-    public record Reader(long id, String username) {}
     public record Account(Reader reader, String passwordHash, UUID advertisingSubject) {}
     public record Comment(long id, String author, String body, OffsetDateTime createdAt) {}
 

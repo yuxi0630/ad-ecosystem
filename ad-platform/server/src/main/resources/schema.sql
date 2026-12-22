@@ -32,6 +32,16 @@ CREATE TABLE IF NOT EXISTS site_credentials (
  api_key VARCHAR(100) NOT NULL UNIQUE, secret_ciphertext TEXT NOT NULL, status VARCHAR(20) NOT NULL CHECK(status IN ('ACTIVE','DISABLED')),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 
+CREATE TABLE IF NOT EXISTS merchant_connection_codes (
+ code UUID PRIMARY KEY,
+ member_id BIGINT NOT NULL REFERENCES members(id),
+ api_key VARCHAR(100) NOT NULL,
+ callback VARCHAR(600) NOT NULL,
+ challenge VARCHAR(43) NOT NULL,
+ expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS merchant_connection_expiry_idx ON merchant_connection_codes(expires_at);
+
 CREATE TABLE IF NOT EXISTS operation_logs (
     id BIGSERIAL PRIMARY KEY,
     operator_id BIGINT REFERENCES accounts(id),
@@ -93,6 +103,8 @@ CREATE TABLE IF NOT EXISTS ads (
     FOREIGN KEY (site_id,product_id) REFERENCES site_products(site_id,product_id)
 );
 CREATE INDEX IF NOT EXISTS ads_owner_idx ON ads(advertiser_id,id DESC);
+ALTER TABLE ads DROP CONSTRAINT IF EXISTS ads_audit_status_check, ADD CONSTRAINT ads_audit_status_check
+    CHECK(audit_status IN ('DRAFT','PENDING','APPROVED','REJECTED','WITHDRAWN','DELETED'));
 CREATE INDEX IF NOT EXISTS ads_delivery_idx ON ads(site_id,product_id) WHERE audit_status='APPROVED' AND delivery_status='ACTIVE';
 CREATE TABLE IF NOT EXISTS ad_audit_records (
     id BIGSERIAL PRIMARY KEY,

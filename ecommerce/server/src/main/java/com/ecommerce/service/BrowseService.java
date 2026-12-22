@@ -16,14 +16,17 @@ public class BrowseService {
     private final VisitorService visitors;
     private final ProductDao products;
     private final PlatformClient platform;
-    public BrowseService(BrowseDao dao, VisitorService visitors, ProductDao products, PlatformClient platform) {
+    private final UserDao users;
+    public BrowseService(BrowseDao dao, VisitorService visitors, ProductDao products, PlatformClient platform, UserDao users) {
         this.dao = dao;
         this.visitors = visitors;
         this.products = products;
         this.platform = platform;
+        this.users = users;
     }
 
-    public void collect(UUID visitor, long productId, UUID eventId, OffsetDateTime time, UUID account) {
+    public void collect(UUID visitor, long productId, UUID eventId, OffsetDateTime time, String username) {
+        var account = username == null ? null : users.advertisingSubject(username);
         if (visitors.personalized(visitor) == null || products.visible(productId) == null) return;
         var now = OffsetDateTime.now();
         if (time.isBefore(now.minusMinutes(5)) || time.isAfter(now.plusMinutes(5))) return;

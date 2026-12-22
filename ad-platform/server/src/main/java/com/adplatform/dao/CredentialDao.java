@@ -29,6 +29,12 @@ public class CredentialDao {
     );
   }
 
+  public boolean hasIssuedCredentials() {
+    return Boolean.TRUE.equals(db.queryForObject(
+      "SELECT EXISTS (SELECT 1 FROM site_credentials)", Boolean.class
+    ));
+  }
+
   public void revoke(long id) {
     db.update(
       "UPDATE site_credentials SET status='DISABLED',updated_at=now() WHERE member_id=?",

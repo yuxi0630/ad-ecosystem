@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS ad_submissions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ad_submissions_owner_idx ON ad_submissions(merchant_id, created_at DESC);
+ALTER TABLE ad_submissions DROP CONSTRAINT IF EXISTS ad_submissions_audit_status_check, ADD CONSTRAINT ad_submissions_audit_status_check
+    CHECK(audit_status IN ('DRAFT','PENDING','APPROVED','REJECTED','WITHDRAWN','DELETED'));
 CREATE TABLE IF NOT EXISTS visitors (
     id UUID PRIMARY KEY,
     consent VARCHAR(8) NOT NULL CHECK(consent IN ('granted','denied')),

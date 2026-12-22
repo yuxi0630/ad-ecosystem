@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   cacheDir: '.cache/vite',
   plugins: [react()],
+  resolve: { dedupe: ['react', 'react-dom', 'react-router-dom'] },
   server: {
     port: 3003,
     strictPort: true,

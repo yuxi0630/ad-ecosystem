@@ -7,7 +7,6 @@ export function useMember(admin, id) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [reason, setReason] = useState(""),
-    [secret, setSecret] = useState(null),
     [notice, setNotice] = useState(""),
     [draft, setDraft] = useState({});
 
@@ -35,10 +34,8 @@ export function useMember(admin, id) {
     setBusy(true);
     setError("");
     setNotice("");
-    setSecret(null);
     try {
-      const result = await performMemberAction(admin, id, suffix, method, body);
-      if (result?.apiSecret) setSecret(result);
+      await performMemberAction(admin, id, suffix, method, body);
       setMember(await getMember(admin, id));
       setNotice("操作成功");
     } catch (e) {
@@ -54,8 +51,6 @@ export function useMember(admin, id) {
     busy,
     reason,
     setReason,
-    secret,
-    setSecret,
     notice,
     draft,
     setDraft,

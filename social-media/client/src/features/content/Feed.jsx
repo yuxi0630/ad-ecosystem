@@ -6,6 +6,7 @@ import PostCard from './PostCard.jsx';
 import BackLink from '../../components/BackLink.jsx';
 import SideNav from '../../components/SideNav.jsx';
 import AdCard from '../advertising/AdCard.jsx';
+import '../../../../../shared/ui/dialog-dismiss.css';
 export default function Feed({ detail = false, activity, reactions, toggle }) {
   const { data: articles, error } = useResource('articles', reactions);
   const data = articles ? [...activity.posts, ...articles.filter(article => !activity.posts.some(post => post.id === article.id))] : activity.posts.length ? activity.posts : null;
@@ -65,6 +66,15 @@ export default function Feed({ detail = false, activity, reactions, toggle }) {
       <section className="rail-card"><div className="rail-heading"><h2>值得一看</h2></div>{articles?.filter(p => p.id !== post?.id).slice(0, 3).map(p => <Link className="discovery-row" key={p.id} to={'/posts/' + p.id}><div><span>{p.title}</span><small>{p.author}</small></div>{p.cover && <img src={p.cover} alt="" loading="lazy" />}</Link>)}</section>
 
     </aside>
-    {share && <div className="overlay" onClick={e => { if (e.target === e.currentTarget) setShare(null); }} onKeyDown={e => { if (e.key === 'Escape') setShare(null); }}><section className="modal" role="dialog" aria-modal="true" aria-label="分享动态"><h2>分享动态</h2><p>{share.title}</p><label>动态链接<input readOnly autoFocus value={window.location.origin + '/posts/' + share.id} onFocus={e => e.target.select()} /></label><small>复制链接即可分享这条动态。</small><button onClick={() => setShare(null)}>关闭</button></section></div>}
+    {share && <div className="overlay" onClick={e => { if (e.target === e.currentTarget) setShare(null); }} onKeyDown={e => { if (e.key === 'Escape') setShare(null); }}>
+      <section className="modal" role="dialog" aria-modal="true" aria-label="分享动态">
+        <div className="dialog-heading">
+          <h2>分享动态</h2>
+          <button className="dialog-dismiss" type="button" aria-label="关闭" onClick={() => setShare(null)}>×</button>
+        </div>
+        <p>{share.title}</p>
+        <label>动态链接<input readOnly autoFocus value={window.location.origin + '/posts/' + share.id} onFocus={e => e.target.select()} /></label>
+      </section>
+    </div>}
   </div>;
 }

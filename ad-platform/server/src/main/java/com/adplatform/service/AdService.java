@@ -2,6 +2,7 @@ package com.adplatform.service;
 
 import com.adplatform.dao.*;
 import com.adplatform.dto.AdRequests.*;
+import com.adplatform.dto.AdminAd;
 import com.adplatform.model.*;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -14,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AdService {
+    private static final Set<String> EDITABLE_SUBMISSIONS = Set.of("REJECTED", "DRAFT");
     private final AdDao ads;
     private final CredentialDao credentials;
     private final MemberService members;
@@ -29,16 +31,18 @@ public class AdService {
         this.audit = audit;
     }
 
-    public List<Ad> all() { return ads.list(null); }
+    public List<AdminAd> all() { return ads.adminList(); }
     public List<Ad> own(String username) { return ads.list(advertiser(username).id()); }
     public Ad detail(String username, long id) { return own(advertiser(username), id, false); }
 
     @Transactional
     public Ad create(String username, Creative input) {
         var member = advertiser(username);
+        members.member(member.id(), true);
         var credential = credentials.credential(member.id());
         if (credential == null) throw bad("请先取得站点标识");
         var product = requireProduct(credential.siteId(), input.productId());
+        requireNoCurrentAd(credential.siteId(), input.productId(), 0);
         long id = ads.insert(member.id(), credential.siteId(), null, creative(input), product, "DRAFT");
         audit.success("ADS", "CREATE", id);
         return ads.get(id, false);
@@ -46,10 +50,14 @@ public class AdService {
 
     @Transactional
     public Ad update(String username, long id, Creative input) {
-        var ad = own(advertiser(username), id, true);
+        var member = advertiser(username);
+        members.member(member.id(), true);
+        var ad = own(member, id, true);
         if (ad.auditStatus().equals("PENDING")) throw conflict("待审核广告暂不可编辑");
+        if (input.productId() != ad.productId()) throw bad("广告关联的商品不可修改");
         if (input.totalBudget().compareTo(ad.spentAmount()) < 0) throw bad("预算不得低于已消耗金额");
-        var product = requireProduct(ad.siteId(), input.productId());
+        var product = requireProduct(ad.siteId(), ad.productId());
+        requireNoCurrentAd(ad.siteId(), ad.productId(), id);
         ads.edit(id, creative(input), product);
         audit.success("ADS", "EDIT", id);
         return ads.get(id, false);
@@ -57,9 +65,12 @@ public class AdService {
 
     @Transactional
     public Ad submit(String username, long id) {
-        var ad = own(advertiser(username), id, true);
-        if (!Set.of("DRAFT", "REJECTED").contains(ad.auditStatus())) throw conflict("当前广告不可提交审核");
+        var member = advertiser(username);
+        members.member(member.id(), true);
+        var ad = own(member, id, true);
+        if (!EDITABLE_SUBMISSIONS.contains(ad.auditStatus())) throw conflict("当前广告不可提交审核");
         requireProduct(ad.siteId(), ad.productId());
+        requireNoCurrentAd(ad.siteId(), ad.productId(), id);
         ads.auditStatus(id, "PENDING", null);
         audit.success("ADS", "SUBMIT", id);
         return ads.get(id, false);
@@ -115,6 +126,7 @@ public class AdService {
         var existing = ads.submitted(site.siteId(), input.requestId());
         if (existing != null) return existing;
         if (input.product().productId() != input.creative().productId()) throw bad("提交与商品标识不一致");
+        requireNoCurrentAd(site.siteId(), input.product().productId(), 0);
         catalog(site, input.product());
         var product = requireProduct(site.siteId(), input.product().productId());
         long id = ads.insert(site.memberId(), site.siteId(), input.requestId(), creative(input.creative()), product, "PENDING");
@@ -130,10 +142,28 @@ public class AdService {
     }
 
     public Ad siteDetail(SignedSite site, long id) {
+        return siteAd(site, id, false);
+    }
+
+    @Transactional
+    public Ad siteWithdraw(SignedSite site, long id) {
+        var ad = siteAd(site, id, true);
+        if ("WITHDRAWN".equals(ad.auditStatus())) return ad;
+        if (!"PENDING".equals(ad.auditStatus())) throw conflict("只有待审核广告可以撤回");
+        ads.auditStatus(id, "WITHDRAWN", null);
+        audit.siteSuccess(site.memberId(), "ADS", "SITE_WITHDRAW", id);
+        return get(id, false);
+    }
+
+    private Ad siteAd(SignedSite site, long id, boolean lock) {
         advertiserSite(site);
-        var ad = get(id, false);
-        if (!ad.siteId().equals(site.siteId())) throw missing();
+        var ad = get(id, lock);
+        if (!ad.siteId().equals(site.siteId()) || ad.advertiserId() != site.memberId()) throw missing();
         return ad;
+    }
+
+    private void requireNoCurrentAd(UUID site, long product, long exceptId) {
+        if (ads.hasCurrentAd(site, product, exceptId)) throw conflict("该商品已有待审核或已创建的广告");
     }
 
     private Member advertiser(String username) {
@@ -153,7 +183,7 @@ public class AdService {
 
     private Ad own(Member member, long id, boolean lock) {
         var ad = get(id, lock);
-        if (ad.advertiserId() != member.id()) throw missing();
+        if (ad.advertiserId() != member.id() || Set.of("WITHDRAWN", "DELETED").contains(ad.auditStatus())) throw missing();
         return ad;
     }
 

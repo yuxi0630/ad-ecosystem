@@ -7,7 +7,7 @@ import Icon from "../../components/Icon.jsx";
 import "../../../../../shared/ui/password-visibility.css";
 import "./auth.css";
 
-export default function AuthPage({ register }) {
+export default function AuthPage({ register, connecting = false }) {
   const [data, setData] = useState({ role: "ADVERTISER", application: {} }),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -25,7 +25,7 @@ export default function AuthPage({ register }) {
         setSuccess(true);
       } else {
         await login({ username: data.username, password: data.password });
-        navigate("/");
+        if (!connecting) navigate("/");
       }
     } catch (e) {
       setError(e.message);
@@ -37,11 +37,11 @@ export default function AuthPage({ register }) {
     <main className={"auth-page" + (register ? " auth-page-register" : "")}>
       <section className="auth-panel">
         <div className="auth-brand"><span className="brand-icon"><Icon name="brand" size={20} /></span>广告管理平台</div>
-        {!success && <nav className="auth-nav" aria-label="平台账号">
+        {!success && !connecting && <nav className="auth-nav" aria-label="平台账号">
           <NavLink to="/login">登录</NavLink>
           <NavLink to="/register">注册</NavLink>
         </nav>}
-        <h1>{register ? "注册与会员入驻" : "登录平台"}</h1>
+        <h1>{connecting ? "登录广告平台以继续授权" : register ? "注册与会员入驻" : "登录平台"}</h1>
         {success ? (
           <>
             <p className="auth-notice" role="status">注册成功，入驻申请已提交。登录后可查看审核状态。</p>

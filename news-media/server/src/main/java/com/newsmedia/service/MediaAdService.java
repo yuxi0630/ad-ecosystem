@@ -1,6 +1,7 @@
 package com.newsmedia.service;
 
 import com.newsmedia.dao.MediaAdDao;
+import com.newsmedia.dao.ReaderDao;
 import java.time.OffsetDateTime;
 import java.util.*;
 import org.slf4j.*;
@@ -15,14 +16,17 @@ public class MediaAdService {
     private final PlatformClient platform;
     private final MediaAdDao dao;
     private final VisitorService visitors;
+    private final ReaderDao users;
 
-    public MediaAdService(PlatformClient platform, VisitorService visitors, MediaAdDao dao) {
+    public MediaAdService(PlatformClient platform, VisitorService visitors, MediaAdDao dao, ReaderDao users) {
         this.platform = platform;
         this.dao = dao;
         this.visitors = visitors;
+        this.users = users;
     }
 
-    public JsonNode request(UUID viewer, UUID cookie, UUID account, String slot, String context) {
+    public JsonNode request(UUID viewer, UUID cookie, String username, String slot, String context) {
+        var account = username == null ? null : users.advertisingSubject(username);
         if (slot.length() > 16 || !dao.enabled(slot) || context.length() > 60) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "广告位参数无效");
         var body = new HashMap<String, Object>();
         body.put("slot", slot);

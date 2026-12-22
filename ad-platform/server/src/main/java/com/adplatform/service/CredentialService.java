@@ -3,7 +3,6 @@ package com.adplatform.service;
 import static com.adplatform.service.BusinessRules.require;
 
 import com.adplatform.dao.*;
-import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +24,12 @@ public class CredentialService {
     }
 
     @Transactional
-    public Map<String, Object> generate(long id) {
+    public void generate(long id) {
         var member = members.member(id, true);
         require("APPROVED".equals(member.reviewStatus()) && "ACTIVE".equals(member.status()), "会员必须审核通过且正常启用");
         require("ACTIVE".equals(accounts.account(member.accountId()).status()), "账号已停用");
-        var issued = issuer.issue(id);
+        issuer.issue(id);
         audit.success("CREDENTIALS", "ROTATE", id);
-        return issued;
     }
 
     @Transactional

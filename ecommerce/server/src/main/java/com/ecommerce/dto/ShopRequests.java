@@ -3,6 +3,7 @@ package com.ecommerce.dto;
 import jakarta.validation.constraints.*;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 public final class ShopRequests {
@@ -21,7 +22,8 @@ public final class ShopRequests {
                           @NotBlank @Size(max = 1000) String imageUrl,
                           @NotBlank @Pattern(regexp = "CPM|CPC") String billingType,
                           @NotNull @Positive @Digits(integer = 10, fraction = 4) BigDecimal unitPrice,
-                          @NotNull @Positive @Digits(integer = 12, fraction = 2) BigDecimal totalBudget) {}
+                          @NotNull @Positive @Digits(integer = 12, fraction = 2) BigDecimal totalBudget,
+                          OffsetDateTime startTime, OffsetDateTime endTime) {}
     public record ProductInput(@NotBlank @Size(max = 160) String name,
                                @NotNull @PositiveOrZero @Digits(integer = 14, fraction = 2) BigDecimal price,
                                @NotBlank @Size(max = 60) String category,

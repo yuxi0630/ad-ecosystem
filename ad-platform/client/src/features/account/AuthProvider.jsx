@@ -48,7 +48,7 @@ export default function AuthProvider({ children }) {
       {error && (
         <div className="global-notice" role="alert">
           {error}
-          <button onClick={() => setError("")}>关闭</button>
+          <button className="dialog-dismiss" type="button" aria-label="关闭提示" onClick={() => setError("")}>×</button>
         </div>
       )}
       {children}

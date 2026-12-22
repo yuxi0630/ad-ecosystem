@@ -29,7 +29,11 @@ export default function ConsoleLayout() {
   const items = [
     { to: home, label: "工作台", icon: "dashboard", end: true },
     { ...memberNavigation[user.role], icon: "members" },
-    ...roleItems[user.role].map(key => ({ to: home + "/" + key, label: businessItems[key], icon: key })),
+    ...roleItems[user.role].map(key => ({
+      to: home + "/" + key,
+      label: key === "ads" && user.role === "ADVERTISER" ? "投放管理" : businessItems[key],
+      icon: key,
+    })),
     { to: "/account", label: "个人账号", icon: "members" },
   ];
   const [busy, setBusy] = useState(false),

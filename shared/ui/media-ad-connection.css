@@ -1,0 +1,27 @@
+.media-ad-connection {
+  width: min(calc(100% - 32px), 480px);
+  margin: 32px auto;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #dbe3eb;
+}
+.media-ad-connection h1 { margin: 0 0 12px; }
+.media-ad-connection p { margin: 0 0 10px; }
+.media-ad-connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+.media-ad-connection-actions button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 0;
+  background: #2454ac;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.media-ad-connection-actions button:disabled { opacity: .65; cursor: wait; }

@@ -1,8 +1,9 @@
-import { useAd } from '../../hooks/useAd.js';
+import { useAd } from '../../../../../shared/ui/useAd.js';
 import { advertising } from '../../api/advertising.js';
+import { request } from '../../api/request.js';
 
 export default function AdCard({ category = '' }) {
-  const { data, ref } = useAd('feed', category);
+  const { data, ref } = useAd(advertising, request, 'feed', category);
   if (!data) return null;
   function track(event) {
     if (event.nativeEvent.isTrusted && data.deliveryId) advertising.trackClick(data.deliveryId);

@@ -32,6 +32,7 @@ export function useBusiness(kind, role, from, to) {
   return {
     rows,
     error,
+    visibleError: kind === 'ads' && role === 'ADVERTISER' && error === '广告投放商须审核通过并启用' ? '' : error,
     loading,
     act
   };

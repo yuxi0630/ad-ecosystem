@@ -2,6 +2,7 @@ package com.adplatform.controller;
 
 import com.adplatform.dto.ApiResult;
 import com.adplatform.dto.AdRequests.*;
+import com.adplatform.model.SignedSite;
 import com.adplatform.service.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
@@ -29,9 +30,18 @@ public class SiteAdController {
 
     @GetMapping("/ads/{id}")
     public ApiResult<?> detail(HttpServletRequest request, HttpServletResponse response, @PathVariable long id) {
+        return ApiResult.success(ads.siteDetail(verifyEmpty(request, response), id));
+    }
+
+    @PostMapping("/ads/{id}/withdraw")
+    public ApiResult<?> withdraw(HttpServletRequest request, HttpServletResponse response, @PathVariable long id) {
+        return ApiResult.success(ads.siteWithdraw(verifyEmpty(request, response), id));
+    }
+
+    private SignedSite verifyEmpty(HttpServletRequest request, HttpServletResponse response) {
         var site = auth.verify(request, new byte[0]);
         response.setHeader("X-Trace-Id", MDC.get("traceId"));
-        return ApiResult.success(ads.siteDetail(site, id));
+        return site;
     }
 
     @PutMapping("/products")

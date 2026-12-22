@@ -5,7 +5,9 @@ import { advertising } from './api/advertising.js';
 import ReaderAccount from './features/account/ReaderAccount.jsx';
 import { request } from './api/request.js';
 import { useResource } from './hooks/useResource.js';
+import MediaAdConnection from '../../../shared/ui/MediaAdConnection.jsx';
 import './styles.css';
+import '../../../shared/ui/field-focus.css';
 
 function Category() {
   const { category } = useParams();
@@ -53,7 +55,9 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  useEffect(() => { advertising.initializePersonalization(); }, []);
+  useEffect(() => {
+    if (window.location.pathname !== '/ad-platform') advertising.initializePersonalization();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -85,6 +89,7 @@ export default function App() {
       <Route path="/posts/:id" element={<Feed detail user={user} />} />
       <Route path="/login" element={<ReaderAccount key="login" onLogin={setUser} />} />
       <Route path="/register" element={<ReaderAccount key="register" register onLogin={setUser} />} />
+      <Route path="/ad-platform" element={<MediaAdConnection request={request} />} />
       <Route path="*" element={<p className="empty">页面不存在 <Link to="/">返回首页</Link></p>} />
     </Routes></main>
   </BrowserRouter>;

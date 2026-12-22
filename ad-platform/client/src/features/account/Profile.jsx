@@ -23,7 +23,6 @@ export default function Profile() {
   return (
     <>
       <h1>个人账号</h1>
-      <p className="muted">账号身份与会员业务信息分别管理。</p>
       <section className="card">
         <dl>
           <dt>用户名</dt>

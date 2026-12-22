@@ -27,6 +27,7 @@ public class MvcInterceptors implements WebMvcConfigurer {
                     "/api/site/**", "/api/identity/sync", "/api/events/browse", "/api/events/impression", "/api/events/click",
                     "/api/ads/request")).permitAll()
             .requestMatchers(paths(null, "/api/admin/**")).hasRole("ADMIN")
+            .requestMatchers(paths(null, "/api/merchant-connection")).hasAnyRole("ADVERTISER", "PUBLISHER")
             .requestMatchers(paths(null, "/api/member/**", "/api/members/**")).hasAnyRole("ADVERTISER", "PUBLISHER")
             .requestMatchers(paths(null, "/api/ad-slots", "/api/ad-slots/**")).hasAnyRole("ADMIN", "PUBLISHER")
             .requestMatchers(paths(null, "/api/**")).authenticated()

@@ -36,7 +36,6 @@ export default function MemberList() {
   return (
     <>
       <h1>会员管理</h1>
-      <p className="muted">查看合作申请，完成审核与会员状态管理。</p>
       <form
         className="filters card"
         onSubmit={(e) => {

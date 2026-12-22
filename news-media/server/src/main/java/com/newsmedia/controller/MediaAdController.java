@@ -1,7 +1,6 @@
 package com.newsmedia.controller;
 
 import com.newsmedia.dto.ApiResult;
-import com.newsmedia.dao.ReaderDao;
 import com.newsmedia.service.MediaAdService;
 import jakarta.servlet.http.*;
 import jakarta.validation.Valid;
@@ -16,19 +15,17 @@ import org.springframework.web.bind.annotation.*;
 public class MediaAdController {
     public record Event(@NotNull UUID eventId, @NotNull UUID deliveryId, @NotNull OffsetDateTime timestamp) {}
     private final MediaAdService service;
-    private final ReaderDao users;
-    public MediaAdController(MediaAdService service, ReaderDao users) {
+    public MediaAdController(MediaAdService service) {
         this.service = service;
-        this.users = users;
     }
 
     @GetMapping("/ad")
     public ApiResult<?> ad(HttpServletRequest request, @CookieValue(name = VisitorController.COOKIE, required = false) String cookie,
                            @RequestParam(defaultValue = "sidebar") String slot,
                            @RequestParam(defaultValue = "") String contextCategory, Principal principal) {
-        var account = principal == null ? null : users.advertisingSubject(principal.getName());
+        var username = principal == null ? null : principal.getName();
         return ApiResult.success(service.request(viewer(request.getSession(), true), VisitorController.cookieId(cookie),
-            account, slot, contextCategory));
+            username, slot, contextCategory));
     }
 
     @PostMapping("/events/impression")

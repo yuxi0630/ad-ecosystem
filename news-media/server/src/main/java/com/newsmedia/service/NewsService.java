@@ -1,6 +1,8 @@
 package com.newsmedia.service;
 
 import com.newsmedia.dao.NewsDao;
+import com.newsmedia.dao.ReaderDao;
+import com.newsmedia.dao.ReaderDao.Comment;
 import com.newsmedia.model.Article;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -11,7 +13,14 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class NewsService {
     private final NewsDao dao;
-    public NewsService(NewsDao dao) { this.dao = dao; }
+    private final ReaderDao readers;
+    private final ReaderService accounts;
+
+    public NewsService(NewsDao dao, ReaderDao readers, ReaderService accounts) {
+        this.dao = dao;
+        this.readers = readers;
+        this.accounts = accounts;
+    }
     public List<String> categories() { return dao.categories(); }
     public List<Article> articles() { return dao.articles(); }
     @Transactional
@@ -20,6 +29,17 @@ public class NewsService {
         var article = dao.article(id);
         if (article == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "新闻不存在");
         return article;
+    }
+
+    public List<Comment> comments(long articleId) { return readers.comments(articleId); }
+
+    public List<Comment> comment(long articleId, String username, String body) {
+        var reader = username == null ? null : accounts.find(username);
+        if (reader == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "登录后可以发表评论");
+        if (!readers.addComment(articleId, reader.id(), body.strip())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "新闻不存在");
+        }
+        return comments(articleId);
     }
 }
 

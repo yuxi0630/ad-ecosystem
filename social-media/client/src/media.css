@@ -69,11 +69,10 @@
   color: var(--muted);
 }
 
-.header-search:focus-within { box-shadow: 0 0 0 2px var(--header-highlight); }
+.header-search:focus-within { border-color: var(--header-highlight); }
 .header-search svg { flex-shrink: 0; }
 .header-search input { flex: 1; width: 0; height: 34px; border: 0; outline: none; background: transparent; color: var(--ink); font-size: 13px; }
 .header-search input::placeholder { color: var(--muted); }
-.header-search input:focus-visible { outline: none; }
 .header-search button { padding: 4px 9px; background: transparent; color: var(--ink); font-size: 13px; }
 .header-search button:hover { color: var(--accent); }
 
