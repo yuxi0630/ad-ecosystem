@@ -16,10 +16,12 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
   private final AccountService service;
+  private final PublisherRegistrationService publisherRegistration;
   private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AuthController.class);
 
-  public AuthController(AccountService service) {
+  public AuthController(AccountService service, PublisherRegistrationService publisherRegistration) {
     this.service = service;
+    this.publisherRegistration = publisherRegistration;
   }
 
   @GetMapping("/csrf")
@@ -34,9 +36,8 @@ public class AuthController {
 
   @PostMapping("/register")
   @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
-  public Map<String, String> register(@Valid @RequestBody Registration r) {
-    service.register(r);
-    return Map.of("message", "注册成功，请登录查看审核状态");
+  public Map<String, String> register(@Valid @RequestBody Registration r, HttpSession session) {
+    return publisherRegistration.start(r,session);
   }
 
   @PostMapping("/login")

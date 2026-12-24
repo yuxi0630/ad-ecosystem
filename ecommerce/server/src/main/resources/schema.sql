@@ -147,3 +147,25 @@ WITH catalog(seed_key, name, price, category, description, image_url, tags) AS (
 )
 INSERT INTO product_tags(product_id,tag)
 SELECT i.id, tag FROM inserted i JOIN catalog c USING(seed_key) CROSS JOIN unnest(c.tags) AS tag;
+
+CREATE TABLE IF NOT EXISTS website_administrators (
+    user_id BIGINT PRIMARY KEY REFERENCES users(id),
+    granted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS publisher_authorization_grants (
+    code UUID PRIMARY KEY,
+    request_id UUID NOT NULL UNIQUE,
+    username VARCHAR(64) NOT NULL,
+    origin VARCHAR(500) NOT NULL,
+    approved BOOLEAN NOT NULL,
+    administrator_id BIGINT NOT NULL REFERENCES users(id),
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT now()+interval '2 minutes'
+);
+
+ALTER TABLE publisher_authorization_grants ADD COLUMN IF NOT EXISTS connection_token VARCHAR(36);
+ALTER TABLE publisher_authorization_grants ADD COLUMN IF NOT EXISTS full_access BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS media_registration_consents (
+ request_id UUID PRIMARY KEY,connection_token VARCHAR(36) NOT NULL,
+ administrator_id BIGINT NOT NULL REFERENCES users(id),authorized_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

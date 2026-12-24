@@ -34,6 +34,7 @@ export default function Merchant() {
   const [changing, setChanging] = useState(null);
   const [checkingAd, setCheckingAd] = useState(false);
   const [adError, setAdError] = useState('');
+  const [reconnectProduct, setReconnectProduct] = useState(null);
   const [actingOnAd, setActingOnAd] = useState(false);
   const connectionError = connectionResult === 'invalid' ? '授权已过期，请重新发起。'
     : connectionResult === 'failed' ? '广告平台未能完成授权，请重试。' : '';
@@ -62,20 +63,34 @@ export default function Merchant() {
   async function prepareAd(product) {
     setCheckingAd(true);
     setAdError('');
+    setReconnectProduct(null);
     try {
       const connection = await getData('merchant/ad-platform');
       if (!connection.eligible) {
         setAdError('请使用商城运营账号创建广告。');
       } else if (connection.connected) {
         openDialog('ad', product);
+      } else if (connection.state === 'RECONNECT_REQUIRED') {
+        setAdError('广告平台凭证已失效或授权已撤销，请重新连接。');
+        setReconnectProduct(product);
+      } else if (connection.state === 'SYNCING') {
+        setAdError('入驻审核或凭证同步尚未完成，请稍后重试。');
       } else {
-        await connectAdPlatform(product.id);
+        setAdError('请先在广告平台注册投放商账号，并由商城管理员完成授权。');
       }
     } catch (error) {
       setAdError(error.message);
     } finally {
       setCheckingAd(false);
     }
+  }
+
+  async function reconnect() {
+    setCheckingAd(true);
+    setAdError('');
+    try { await connectAdPlatform(reconnectProduct.id); }
+    catch (error) { setAdError(error.message); }
+    finally { setCheckingAd(false); }
   }
 
   async function withdrawAd(ad) {
@@ -133,6 +148,10 @@ export default function Merchant() {
           </div>
           {notice && <p className="ops-feedback" role="status">{notice}</p>}
           {(adError || connectionError) && <p className="ops-feedback" role="alert">{adError || connectionError}</p>}
+
+          {reconnectProduct && <button type="button" className="ops-primary" disabled={checkingAd} onClick={reconnect}>
+            {checkingAd ? '正在连接…' : '重新连接广告平台'}
+          </button>}
 
           {section === 'products' && <>
             {products.error && <p className="ops-feedback" role="alert">{products.error}</p>}

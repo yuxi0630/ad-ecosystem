@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "check:routes": "node scripts/check-routes.mjs"
+    "check:routes": "node scripts/check-routes.mjs",
+    "check:media-ads": "node scripts/check-media-ads.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

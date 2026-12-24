@@ -7,6 +7,7 @@ import { roleHome } from "../constants.js";
 import ProtectedRoute from "./ProtectedRoute.jsx";
 import ConsoleLayout from "./ConsoleLayout.jsx";
 import AuthPage from "../features/account/AuthPage.jsx";
+import RegistrationAuthorizationResult from "../features/account/RegistrationAuthorizationResult.jsx";
 import MerchantAuthorization from "../features/account/MerchantAuthorization.jsx";
 import Dashboard from "../pages/Dashboard.jsx";
 import Profile from "../features/account/Profile.jsx";
@@ -26,6 +27,7 @@ function Home() {
 export default function AppRoutes() {
   return (
     <Routes>
+      <Route path="/register/authorized" element={<RegistrationAuthorizationResult />} />
       <Route path="/connect" element={<MerchantAuthorization />} />
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<AuthPage key="login" />} />

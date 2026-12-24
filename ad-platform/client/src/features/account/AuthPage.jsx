@@ -21,7 +21,11 @@ export default function AuthPage({ register, connecting = false }) {
     setError("");
     try {
       if (register) {
-        await registerAccount(data);
+        const result = await registerAccount(data);
+        if (result.authorizationUrl) {
+          window.location.assign(result.authorizationUrl);
+          return;
+        }
         setSuccess(true);
       } else {
         await login({ username: data.username, password: data.password });
@@ -110,7 +114,7 @@ export default function AuthPage({ register, connecting = false }) {
               {busy
                 ? "正在提交…"
                 : register
-                  ? "注册并提交入驻申请"
+                  ? "验证网站管理权并提交申请"
                   : "登录平台"}
             </button>
           </form>

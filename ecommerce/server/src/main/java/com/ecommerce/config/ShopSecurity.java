@@ -37,7 +37,7 @@ public class ShopSecurity {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
+        return http.csrf(c -> c.ignoringRequestMatchers("/api/publisher-authorization/exchange")).authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((q, s, x) -> failure(q, s, 401, "UNAUTHORIZED", "请登录"))
                 .accessDeniedHandler((q, s, x) -> failure(q, s, 403, "FORBIDDEN", "无权限或会话校验已失效")))

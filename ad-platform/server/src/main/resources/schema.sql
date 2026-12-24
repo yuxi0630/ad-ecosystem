@@ -192,6 +192,18 @@ CREATE TABLE IF NOT EXISTS ad_slots (
     status VARCHAR(12) NOT NULL CHECK(status IN ('ACTIVE','DISABLED')),
     UNIQUE(site_id,code)
 );
+-- Keep historical deliveries while allowing a deleted position to be bound again.
+ALTER TABLE ad_slots ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE ad_slots DROP CONSTRAINT IF EXISTS ad_slots_code_check;
+ALTER TABLE ad_slots ADD CONSTRAINT ad_slots_code_check CHECK(code IN ('banner','sidebar','feed','article-comments'));
+ALTER TABLE ad_slots DROP CONSTRAINT IF EXISTS ad_slots_site_id_code_key;
+CREATE UNIQUE INDEX IF NOT EXISTS ad_slots_live_position_idx ON ad_slots(site_id,code) WHERE deleted_at IS NULL;
+UPDATE ad_slots SET format=CASE code WHEN 'banner' THEN '横幅' WHEN 'sidebar' THEN '侧边栏' ELSE '信息流' END,
+    size=CASE code WHEN 'banner' THEN '1200×240' WHEN 'sidebar' THEN '300×250' ELSE '600×300' END
+WHERE deleted_at IS NULL AND (format,size) IS DISTINCT FROM (
+    CASE code WHEN 'banner' THEN '横幅' WHEN 'sidebar' THEN '侧边栏' ELSE '信息流' END,
+    CASE code WHEN 'banner' THEN '1200×240' WHEN 'sidebar' THEN '300×250' ELSE '600×300' END);
+
 CREATE TABLE IF NOT EXISTS ad_delivery_records (
     id UUID PRIMARY KEY,
     ad_id BIGINT NOT NULL REFERENCES ads(id),
@@ -247,3 +259,34 @@ CREATE TABLE IF NOT EXISTS settlements (
 ALTER TABLE ads ADD COLUMN IF NOT EXISTS slot_format VARCHAR(16) NOT NULL DEFAULT 'responsive'
     CHECK(slot_format IN ('responsive','banner','sidebar','feed'));
 ALTER TABLE ads ADD COLUMN IF NOT EXISTS creative_size VARCHAR(12);
+
+-- Trusted ownership bindings are provisioned after verifying website control.
+CREATE TABLE IF NOT EXISTS publisher_site_owners (
+    origin VARCHAR(500) PRIMARY KEY,
+    member_id BIGINT NOT NULL UNIQUE REFERENCES members(id),
+    verified_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS publisher_connections (
+    member_id BIGINT PRIMARY KEY REFERENCES members(id),
+    api_key VARCHAR(100) NOT NULL,
+    connected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS publisher_registration_requests (
+    id UUID PRIMARY KEY,
+    username VARCHAR(64) NOT NULL,
+    password_hash VARCHAR(100),
+    website_name VARCHAR(160) NOT NULL,
+    website_url VARCHAR(500) NOT NULL,
+    origin VARCHAR(500) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','COMPLETED','DENIED')),
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT now()+interval '10 minutes'
+);
+CREATE TABLE IF NOT EXISTS publisher_registration_consents (
+    request_id UUID PRIMARY KEY,
+    member_id BIGINT NOT NULL UNIQUE REFERENCES members(id),
+    origin VARCHAR(500) NOT NULL,
+    token_hash VARCHAR(100) NOT NULL,
+    authorized_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE publisher_registration_requests ADD COLUMN IF NOT EXISTS role VARCHAR(16) NOT NULL DEFAULT 'PUBLISHER' CHECK(role IN ('PUBLISHER','ADVERTISER'));

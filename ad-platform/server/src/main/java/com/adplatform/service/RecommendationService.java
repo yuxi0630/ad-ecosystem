@@ -15,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class RecommendationService {
-    public record Match(UUID deliveryId, long adId, String title, String description, String imageUrl, String targetUrl) {}
+    public record Match(UUID deliveryId, long adId, String title, String description, String imageUrl, String targetUrl, String slotCode, String slotSize) {}
     private record WeightedBrowse(BrowseEvent event, Set<String> tags, double weight) {}
     private record Ranked(Candidate ad, double relevance, double interest, double commercial) {
         double score(double alpha, double beta, double gamma, double maxCommercial) {
@@ -55,7 +55,7 @@ public class RecommendationService {
     }
 
     @Transactional
-    public Match request(SignedSite site, String slotCode, String context, UUID localVisitor, UUID accountSubject) {
+    public Match request(SignedSite site, String slotCode, String context, UUID localVisitor, UUID accountSubject, Set<Long> excludeAdIds) {
         if (!site.memberType().equals("PUBLISHER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅媒体可请求广告");
         long started = System.nanoTime();
         var slot = dao.slot(site.siteId(), slotCode);
@@ -68,7 +68,7 @@ public class RecommendationService {
         var history = profile.history().stream()
             .map(event -> new WeightedBrowse(event, Set.copyOf(event.tags()), interests.browseWeight(event, now)))
             .toList();
-        var eligible = dao.eligible(now, slot);
+        var eligible = dao.eligible(now, slot).stream().filter(ad -> !excludeAdIds.contains(ad.id())).toList();
         List<Ranked> recalled = new ArrayList<>();
         int exact = 0;
         int tags = 0;
@@ -91,30 +91,35 @@ public class RecommendationService {
             }
             if (productMatch) exact++;
             if (tagMatch) tags++;
-            if (productMatch || tagMatch) {
+            double categoryInterest = profile.weights().categories().getOrDefault(ad.category(), 0.0);
+            if (productMatch || tagMatch || categoryInterest > 0) {
                 double productInterest = -Math.expm1(-weightedViews);
-                double categoryInterest = profile.weights().categories().getOrDefault(ad.category(), 0.0);
                 double interest = (1 - CATEGORY_INTEREST_SHARE) * productInterest + CATEGORY_INTEREST_SHARE * categoryInterest;
                 recalled.add(new Ranked(ad, relevance, interest, commercial(ad)));
             }
         }
         boolean fallback = recalled.isEmpty();
+        Candidate ad;
         if (fallback) {
-            for (var ad : eligible) recalled.add(new Ranked(ad, ad.category().equalsIgnoreCase(context) ? 1 : 0, 0, commercial(ad)));
+            ad = eligible.isEmpty() ? null : randomAd(eligible);
+        } else {
+            double max = recalled.stream().mapToDouble(Ranked::commercial).max().orElse(0);
+            var ranking = Comparator.comparingDouble((Ranked item) -> item.score(alpha, beta, gamma, max)).reversed()
+                .thenComparingLong(item -> item.ad().id());
+            ad = recalled.stream().min(ranking).orElseThrow().ad();
         }
-        double max = recalled.stream().mapToDouble(Ranked::commercial).max().orElse(0);
-        var ranking = Comparator.comparingDouble((Ranked item) -> item.score(alpha, beta, gamma, max)).reversed()
-            .thenComparingLong(item -> item.ad().id());
-        var result = recalled.stream().min(ranking).orElse(null);
         LOG.info("recommendation eligible={} exact={} tags={} candidates={} fallback={} ad={} elapsedMs={}",
-            eligible.size(), exact, tags, recalled.size(), fallback, result == null ? null : result.ad().id(),
+            eligible.size(), exact, tags, fallback ? eligible.size() : recalled.size(), fallback, ad == null ? null : ad.id(),
             (System.nanoTime()-started)/1_000_000);
-        if (result == null) return null;
-        var ad = result.ad();
+        if (ad == null) return null;
         UUID delivery = UUID.randomUUID();
         dao.delivered(delivery, ad, slot, visitor, share);
         LOG.info("ad delivery={} ad={} slot={}", delivery, ad.id(), slot.id());
-        return new Match(delivery, ad.id(), ad.title(), ad.description(), ad.imageUrl(), ad.targetUrl());
+        return new Match(delivery, ad.id(), ad.title(), ad.description(), ad.imageUrl(), ad.targetUrl(), slot.code(), slot.size());
+    }
+
+    protected Candidate randomAd(List<Candidate> eligible) {
+        return eligible.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(eligible.size()));
     }
 
     static double jaccard(Set<String> a, Set<String> b) {

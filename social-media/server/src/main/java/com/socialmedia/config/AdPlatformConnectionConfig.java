@@ -10,8 +10,20 @@ import org.springframework.context.annotation.Import;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
-@Import(MediaConnectionController.class)
+@Import({MediaConnectionController.class, com.adecosystem.connection.MediaRegistrationController.class})
 public class AdPlatformConnectionConfig {
+    @Bean
+    com.adecosystem.connection.MediaRegistrationAuthorization mediaRegistrationAuthorization(
+            org.springframework.jdbc.core.JdbcTemplate db, ObjectMapper mapper, SiteConnection connection,
+            com.adecosystem.connection.MediaConnectionAccess access) {
+        return new com.adecosystem.connection.MediaRegistrationAuthorization(db,mapper,connection,access);
+    }
+
+    @Bean
+    com.adecosystem.connection.MediaConnectionAccess mediaConnectionAccess(org.springframework.jdbc.core.JdbcTemplate db) {
+        return new com.adecosystem.connection.MediaConnectionAccess(db);
+    }
+
     @Bean
     SiteConnection siteConnection(ObjectMapper mapper,
                                   @Value("${SITE_PUBLIC_URL:http://localhost:3004}") URI site,

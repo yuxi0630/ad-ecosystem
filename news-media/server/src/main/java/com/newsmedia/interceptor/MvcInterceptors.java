@@ -20,11 +20,15 @@ public class MvcInterceptors implements WebMvcConfigurer {
     private static final PathPatternRequestMatcher.Builder MATCHER = PathPatternRequestMatcher.withDefaults();
     private final RequestMatcherDelegatingAuthorizationManager permissions =
         RequestMatcherDelegatingAuthorizationManager.builder()
-            .requestMatchers(paths(HttpMethod.GET, "/api/ad-platform", "/api/ad-platform/callback")).permitAll()
-            .requestMatchers(paths(HttpMethod.POST, "/api/ad-platform")).permitAll()
+            .requestMatchers(paths(HttpMethod.GET, "/api/ad-platform/authorization")).permitAll()
+            .requestMatchers(paths(HttpMethod.GET, "/api/publisher-authorization")).permitAll()
+            .requestMatchers(paths(HttpMethod.POST, "/api/publisher-authorization/exchange")).permitAll()
+            .requestMatchers(paths(HttpMethod.POST, "/api/publisher-authorization")).authenticated()
+            .requestMatchers(paths(HttpMethod.GET, "/api/ad-platform", "/api/ad-platform/callback")).authenticated()
+            .requestMatchers(paths(HttpMethod.POST, "/api/ad-platform")).authenticated()
             .requestMatchers(paths(HttpMethod.GET, "/api/auth/csrf", "/api/auth/session", "/api/articles",
                     "/api/articles/*", "/api/articles/*/comments",
-                    "/api/content-categories", "/api/ad", "/api/identity/**")).permitAll()
+                    "/api/content-categories", "/api/ad", "/api/ad-config", "/api/identity/**")).permitAll()
             .requestMatchers(paths(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/identity/consent",
                     "/api/events/impression", "/api/events/click")).permitAll()
             .requestMatchers(paths(HttpMethod.POST, "/api/articles/*/comments")).authenticated()

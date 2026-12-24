@@ -1,9 +1,13 @@
-import { useState } from 'react';
-import { chargeDetails, interestDetail } from '../../api/business.js';
+import SlotEditor from './SlotEditor.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { getMember } from '../../api/member.js';
+import { chargeDetails, interestDetail, listBusiness } from '../../api/business.js';
 import { useAuth } from '../../hooks/useAuth.js';
-import { useBusiness } from '../../hooks/useBusiness.js';
+import { publisherApprovalError, publisherConnectionErrors, useBusiness } from '../../hooks/useBusiness.js';
 import { labels } from '../../constants.js';
 import Badge from '../../components/Badge.jsx';
+import Icon from '../../components/Icon.jsx';
 import { formatDate, formatDateTime } from '../../utils.js';
 import { BusinessDialog, BusinessFilters, BusinessList } from './BusinessList.jsx';
 import { useBusinessFilters } from './useBusinessFilters.js';
@@ -42,21 +46,6 @@ function ReportSummary({ matches, trend }) {
   </>;
 }
 
-function SlotEditor({ slot, admin, error, save, close }) {
-  const [draft, setDraft] = useState(slot);
-  const change = key => event => setDraft(previous => ({ ...previous, [key]: event.target.value }));
-  return <BusinessDialog label="编辑业务" title={(slot.id ? '编辑' : '新建') + titles.slots} close={close}>
-    <form onSubmit={event => { event.preventDefault(); save(draft); }}>
-      <label>广告位名称<input required value={draft.title} onChange={change('title')} /></label>
-      {admin && <label>媒体站点<input required value={draft.siteId} onChange={change('siteId')} /></label>}
-      <label>形式<select value={draft.format} onChange={change('format')}><option>横幅</option><option>侧边栏</option><option>信息流</option></select></label>
-      <label>尺寸<input required value={draft.size} onChange={change('size')} /></label>
-      {error && <p className="error">{error}</p>}
-      <div className="actions"><button>保存</button><button type="button" className="secondary" onClick={close}>取消</button></div>
-    </form>
-  </BusinessDialog>;
-}
-
 function information(kind, row) {
   if (kind === 'slots') return row.format + ' · ' + row.size;
   if (kind === 'reports') return row.impressions + ' 次曝光 / ' + row.ctr;
@@ -65,6 +54,7 @@ function information(kind, row) {
 
 export default function BusinessPage({ kind }) {
   const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
   const filters = useBusinessFilters();
   const reports = kind === 'reports';
   const slots = kind === 'slots';
@@ -76,6 +66,48 @@ export default function BusinessPage({ kind }) {
   const [edit, setEdit] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailError, setDetailError] = useState('');
+  const [notice, setNotice] = useState('');
+  const noticeTimer = useRef(null);
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
+  const resumeCreate = slots && user.role === 'PUBLISHER' && params.get('create') === '1';
+  useEffect(() => {
+    if (!resumeCreate) return;
+    let active = true;
+    listBusiness('slots', user.role).then(() => {
+      if (!active) return;
+      setEdit({ title: '', siteId: '', positionCode: '', status: 'ACTIVE' });
+      setParams(previous => { const next = new URLSearchParams(previous); next.delete('create'); return next; }, { replace: true });
+    }).catch(error => { if (active) setDetailError(error.message); });
+    return () => { active = false; };
+  }, [resumeCreate, user.role, setParams]);
+
+  async function createSlot() {
+    setDetailError('');
+    if (user.role === 'PUBLISHER') {
+      try {
+        await listBusiness('slots', user.role);
+      } catch (error) {
+        if (error.message === '请先连接广告平台') {
+          try {
+            const member = await getMember(false);
+            window.location.assign(new URL('/ad-platform?intent=create-slot', member.website_url).href);
+          } catch (failure) { setDetailError(failure.message); }
+          return;
+        }
+        if (error.message === publisherApprovalError || publisherConnectionErrors.includes(error.message)) {
+          clearTimeout(noticeTimer.current);
+          setNotice(error.message === publisherApprovalError ? '请等待管理员审核' : error.message);
+          noticeTimer.current = setTimeout(() => setNotice(''), 1000);
+        } else {
+          setDetailError(error.message);
+        }
+        return;
+      }
+    }
+    clearTimeout(noticeTimer.current);
+    setNotice('');
+    setEdit({ title: '', siteId: '', positionCode: '', status: 'ACTIVE' });
+  }
 
   async function run(row) {
     if (await act(row)) setEdit(null);
@@ -100,8 +132,9 @@ export default function BusinessPage({ kind }) {
   return <>
     <div className="page-heading">
       <h1>{titles[kind]}</h1>
-      {slots && <button onClick={() => setEdit({ title: '', siteId: '', format: '横幅', size: '1200×240', status: 'ACTIVE' })}>＋ 新建广告位</button>}
+      {slots && <button onClick={createSlot}>＋ 新建广告位</button>}
     </div>
+    {notice && <div className="business-toast" role="status"><Icon name="info" size={17} /><span>{notice}</span></div>}
     {(visibleError || detailError) && <p className="error" role="alert">{visibleError || detailError}</p>}
     <BusinessFilters filters={filters} columns={columns} rows={rows} />
     {reports && <ReportSummary matches={listing.matches} trend={trend.rows} />}
@@ -126,6 +159,7 @@ export default function BusinessPage({ kind }) {
               <button onClick={() => run({ ...row, status: row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE' })}>
                 {row.status === 'ACTIVE' ? '停用' : '启用'}
               </button>
+              <button className="danger" onClick={() => setDetail({ item: row, removeSlot: true })}>删除</button>
             </>}
             {interests && <>
               <button className="secondary" onClick={() => run(row)}>重新计算</button>
@@ -135,8 +169,10 @@ export default function BusinessPage({ kind }) {
         </tr>)}</tbody>
       </table>
     </BusinessList>
-    {edit && <SlotEditor slot={edit} admin={user.role === 'ADMIN'} error={visibleError} save={run} close={() => setEdit(null)} />}
+    {edit && <SlotEditor slot={edit} rows={rows} admin={user.role === 'ADMIN'} error={visibleError} save={run} close={() => setEdit(null)} />}
     {detail && <BusinessDialog label="业务详情" title={detail.item.title} close={() => setDetail(null)}>
+      {detail.removeSlot && <p>确认删除此广告位？删除后该位置停止投放，可重新创建。</p>}
+      {detail.removeSlot && visibleError && <p className="error" role="alert">{visibleError}</p>}
       {Object.entries(detail.item).map(([key, value]) => <p key={key}><small>{key}</small>{detailValue(key, value)}</p>)}
       {detail.charges && <section>
         <h3>计费明细</h3>
@@ -144,6 +180,9 @@ export default function BusinessPage({ kind }) {
           #{charge.id} · {charge.billingType} · ¥{charge.amount} · {charge.result === 'CHARGED' ? '已计费' : '预算不足'}
         </li>)}</ul> : <p>暂无计费明细</p>}
       </section>}
+      {detail.removeSlot && <button className="danger" onClick={async () => {
+        if (await act(detail.item, true)) setDetail(null);
+      }}>确认删除</button>}
       {detail.clear && <button className="danger" onClick={async () => {
         if (await act(detail.item, true)) setDetail(null);
       }}>确认清除档案</button>}

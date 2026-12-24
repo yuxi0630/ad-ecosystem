@@ -5,17 +5,6 @@ import { useMember } from "../../hooks/useMember.js";
 import Badge from "../../components/Badge.jsx";
 import ApplicationFields from "./ApplicationFields.jsx";
 
-function mediaConnectionUrl(member) {
-  if (member.member_type !== "PUBLISHER" || member.review_status !== "APPROVED" || member.status !== "ACTIVE") return null;
-  try {
-    const site = new URL(member.website_url);
-    if (!["http:", "https:"].includes(site.protocol) || site.username || site.password) return null;
-    return new URL("/ad-platform", site).href;
-  } catch {
-    return null;
-  }
-}
-
 export default function MemberView({ admin = false, id }) {
   const {
     member,
@@ -41,7 +30,6 @@ export default function MemberView({ admin = false, id }) {
         )}
       </>
     );
-  const connectionUrl = !admin && mediaConnectionUrl(member);
   const websiteDetails = (
     <section className="card">
       <h2>
@@ -81,7 +69,6 @@ export default function MemberView({ admin = false, id }) {
           </div>
         )}
       </dl>
-      {connectionUrl && <a className="member-connect-link" href={connectionUrl}>连接广告平台</a>}
       {admin && (
         <div className="actions member-status-actions">
           <button

@@ -42,6 +42,7 @@ export default function Feed({ detail = false, activity, reactions, toggle }) {
   return <div className="social-layout">
     <SideNav categories={categories} current={home ? 'home' : category} />
     <section className="feed-column" aria-label="图文动态">
+      <AdCard slot="banner" category={category} />
       {detail ? <div className="feed-detail-heading"><BackLink /><h1>动态详情</h1></div> : (
         <div className="feed-toolbar">
           <h1>{topic ? '#' + topic : q ? '搜索结果' : category ? category + '频道' : '全部动态'}</h1>
@@ -60,7 +61,7 @@ export default function Feed({ detail = false, activity, reactions, toggle }) {
         {rows.length > 0 && <div className="pagination"><button disabled={page <= 1} onClick={() => filter('page', String(page - 1))}>上一页</button><span>{page} / {pages}</span><button disabled={page >= pages} onClick={() => filter('page', String(page + 1))}>下一页</button></div>}
       </>}
     </section>
-    <aside className="right-rail"><section className="rail-card topic-card"><div className="rail-heading"><h2>话题榜</h2><Icon name="topic" size={18} /></div>
+    <aside className="right-rail"><AdCard slot="sidebar" category={post?.category || category} /><section className="rail-card topic-card"><div className="rail-heading"><h2>话题榜</h2><Icon name="topic" size={18} /></div>
       <ol className="topic-list">{rankedTopics.map(([name, count], i) => <li key={name}><Link className="topic-row" to={'/?topic=' + encodeURIComponent(name)}><span className="topic-rank">{i + 1}</span><strong>{name}</strong><small>{count} 篇动态</small></Link></li>)}</ol>
       </section>
       <section className="rail-card"><div className="rail-heading"><h2>值得一看</h2></div>{articles?.filter(p => p.id !== post?.id).slice(0, 3).map(p => <Link className="discovery-row" key={p.id} to={'/posts/' + p.id}><div><span>{p.title}</span><small>{p.author}</small></div>{p.cover && <img src={p.cover} alt="" loading="lazy" />}</Link>)}</section>

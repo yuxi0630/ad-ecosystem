@@ -11,13 +11,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class OperatorBootstrap implements CommandLineRunner {
+    private final org.springframework.jdbc.core.JdbcTemplate db;
     private final UserDao users;
     private final ProductDao products;
     private final PasswordEncoder encoder;
     private final String password;
 
-    public OperatorBootstrap(UserDao users, ProductDao products, PasswordEncoder encoder,
+    public OperatorBootstrap(org.springframework.jdbc.core.JdbcTemplate db, UserDao users, ProductDao products, PasswordEncoder encoder,
                              @Value("${ECOMMERCE_OPERATOR_PASSWORD:123456}") String password) {
+        this.db=db;
         this.users = users;
         this.products = products;
         this.encoder = encoder;
@@ -39,6 +41,7 @@ public class OperatorBootstrap implements CommandLineRunner {
             throw new IllegalStateException("商城运营者用户名 ecommerce 已被消费者账号占用");
         }
         users.ensureMerchant(operator.user().id());
+        db.update("INSERT INTO website_administrators(user_id) VALUES (?) ON CONFLICT DO NOTHING",operator.user().id());
         products.assignSystemCatalog(operator.user().id());
     }
 }

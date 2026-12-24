@@ -194,11 +194,6 @@ main { padding-block: 20px 72px; }
 .discovery-row span { font-size: 13px; line-height: 1.5; display: block; }
 .discovery-row small { color: var(--muted); font-size: 12px; }
 
-.ad-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-radius: 7px; background: #fff9f3; padding: 16px 18px; margin-top: 8px; }
-.ad-card small, .ad-card span { color: var(--accent); font-size: 12px; }
-.ad-card p { font-size: 13px; color: var(--muted); }
-.ad-card h3 { font-size: 15px; }
-.ad-card img { width: min(34%, 172px); aspect-ratio: 16 / 10; object-fit: contain; border-radius: 5px; }
 .empty { background: #fff; border-radius: 7px; text-align: center; padding: 35px 18px; font-size: 14px; color: var(--muted); }
 .empty h2 { font-size: 16px; color: var(--ink); margin-bottom: 5px; }
 .empty > svg { margin-bottom: 8px; }

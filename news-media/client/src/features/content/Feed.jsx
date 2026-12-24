@@ -57,6 +57,7 @@ function ArticleView({ id, articles, user }) {
         {article.sourceName && <span>{article.sourceName.startsWith('澄明资讯·') ? '原创故事' : '来源'} · {article.sourceName.replace(/（模拟）$/, '')}</span>}
         <Link to={categoryUrl(article.category)}>返回{article.category}频道 <span aria-hidden="true">→</span></Link>
       </div>
+      <AdCard slot="article-comments" category={article.category} />
       <Comments articleId={id} user={user} />
     </article>
     <aside className="article-aside" aria-label="推荐资讯">
@@ -114,6 +115,7 @@ export default function Feed({ detail = false, user }) {
 
   return <div className="news-content-layout">
     <section className="news-results" aria-labelledby="news-results-title">
+      <AdCard slot="banner" category={category} />
       <div className="list-heading">
         <h1 id="news-results-title">{query ? '搜索结果' : category || '推荐阅读'}</h1>
         <select aria-label="资讯排序" value={sort} onChange={event => filter('sort', event.target.value)}>
@@ -123,7 +125,7 @@ export default function Feed({ detail = false, user }) {
       {query && <p className="search-result">“{query}” · {rows.length} 条资讯 <button onClick={() => filter('q', '')}>清除搜索</button></p>}
       {rows.slice((page - 1) * pageSize, page * pageSize).map((article, index) => <Fragment key={article.id}>
         <NewsRow article={article} />
-        {index === 2 && <AdCard banner category={category} />}
+        {index === 2 && <AdCard slot="feed" category={category} />}
       </Fragment>)}
       {!rows.length && <p className="empty">没有找到相关新闻。</p>}
       {pages > 1 && <nav className="pagination" aria-label="资讯分页">

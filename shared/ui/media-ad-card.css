@@ -1,0 +1,45 @@
+.media-ad-placement { min-width: 0; margin: 16px 0; }
+.media-ad-content {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: center;
+  width: min(100%, 480px);
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid #dce2e8;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+}
+.media-ad-placement .media-ad-content:is(:link, :visited, :hover, :active, :focus) { color: inherit; text-decoration: none; }
+.media-ad-content img { display: block; width: 100%; height: 128px; min-width: 0; object-fit: cover; object-position: center; }
+.media-ad-content > div { padding: 12px 14px; min-width: 0; }
+.media-ad-content h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.4;
+  margin: 4px 0;
+  color: inherit;
+}
+.media-ad-content p { font-size: 12px; line-height: 1.6; margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.media-ad-content small, .media-ad-content span { font-size: 11px; line-height: 1.5; color: #687482; }
+.media-ad-placement--banner .media-ad-content { width: min(100%, 728px); grid-template-columns: 160px minmax(0, 1fr); }
+.media-ad-placement--banner .media-ad-content img { height: 120px; }
+.media-ad-placement--sidebar .media-ad-content { width: min(100%, 280px); grid-template-columns: minmax(0, 1fr); }
+.media-ad-placement--sidebar .media-ad-content img { height: auto; aspect-ratio: 7 / 4; }
+.media-ad-placement--sidebar .media-ad-content > div { padding: 12px 14px 14px; }
+
+@media (max-width: 520px) {
+  .media-ad-content, .media-ad-placement--banner .media-ad-content { grid-template-columns: 96px minmax(0, 1fr); }
+  .media-ad-content img, .media-ad-placement--banner .media-ad-content img { height: 112px; }
+  .media-ad-content > div { padding: 10px; }
+  .media-ad-content h3 { font-size: 14px; }
+  .media-ad-content p { -webkit-line-clamp: 1; }
+  .media-ad-placement--sidebar .media-ad-content { grid-template-columns: minmax(0, 1fr); }
+  .media-ad-placement--sidebar .media-ad-content img { height: auto; }
+}

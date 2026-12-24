@@ -23,13 +23,13 @@ public class MvcInterceptors implements WebMvcConfigurer {
     private static final RequestMatcher BUSINESS = MATCHER.matcher("/api/business/**");
     private final RequestMatcherDelegatingAuthorizationManager permissions =
         RequestMatcherDelegatingAuthorizationManager.builder()
-            .requestMatchers(paths(null, "/api/auth/csrf", "/api/auth/login", "/api/auth/register",
+            .requestMatchers(paths(null, "/api/auth/csrf", "/api/auth/login", "/api/auth/register", "/api/auth/register/complete",
                     "/api/site/**", "/api/identity/sync", "/api/events/browse", "/api/events/impression", "/api/events/click",
                     "/api/ads/request")).permitAll()
             .requestMatchers(paths(null, "/api/admin/**")).hasRole("ADMIN")
             .requestMatchers(paths(null, "/api/merchant-connection")).hasAnyRole("ADVERTISER", "PUBLISHER")
             .requestMatchers(paths(null, "/api/member/**", "/api/members/**")).hasAnyRole("ADVERTISER", "PUBLISHER")
-            .requestMatchers(paths(null, "/api/ad-slots", "/api/ad-slots/**")).hasAnyRole("ADMIN", "PUBLISHER")
+            .requestMatchers(paths(null, "/api/ad-positions", "/api/ad-slots", "/api/ad-slots/**")).hasAnyRole("ADMIN", "PUBLISHER")
             .requestMatchers(paths(null, "/api/**")).authenticated()
             .anyRequest().denyAll()
             .build();

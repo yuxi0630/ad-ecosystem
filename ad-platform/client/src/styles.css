@@ -159,7 +159,6 @@ form p { margin-bottom: 12px; }
   overflow-wrap: anywhere;
 }
 .admin-member-detail .member-status-actions { margin-top: 16px; }
-.member-connect-link { display: inline-block; margin-top: 16px; font-weight: 600; }
 
 .card {
   background: var(--surface);
@@ -271,6 +270,36 @@ td .actions { margin: 0; }
 .error, .notice { padding: 10px 12px; margin-block: 10px; font-size: 13px; }
 .error { color: #982f32; background: #fff0ef; }
 .notice { color: #31527f; background: #eef4fc; }
+.business-toast {
+  position: fixed;
+  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 11px 16px;
+  border-radius: 10px;
+  color: #fff;
+  background: #303640;
+  box-shadow: 0 4px 16px #18284226;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  pointer-events: none;
+  animation: business-toast 1s ease both;
+}
+.business-toast svg { color: #cbd5e1; }
+@keyframes business-toast {
+  0%, 100% { opacity: 0; transform: translate(-50%, 6px); }
+  15%, 85% { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .business-toast { animation: none; }
+}
 .member-status-notice { text-align: center; font-size: 16px; }
 .global-notice { padding: 10px 12px; background: #fff0d4; display: flex; justify-content: space-between; gap: 8px; }
 
@@ -326,3 +355,10 @@ code { overflow-wrap: anywhere; }
   .business-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .business-filters label:first-child { grid-column: 1 / -1; }
 }
+
+.modal .slot-editor { gap: 18px; }
+.slot-editor-wide { grid-column: 1 / -1; }
+.slot-position-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; background: #f5f7fb; border: 1px solid var(--border); }
+.slot-position-specs dt { font-size: 12px; margin-bottom: 5px; }
+.slot-position-specs dd { font-weight: 600; }
+.slot-editor-actions { justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--border); }

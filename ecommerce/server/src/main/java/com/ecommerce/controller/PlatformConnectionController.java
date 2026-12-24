@@ -19,10 +19,12 @@ import org.springframework.web.bind.annotation.*;
 public class PlatformConnectionController {
     private final PlatformConnection connection;
     private final PlatformClient platform;
+    private final org.springframework.jdbc.core.JdbcTemplate db;
 
-    public PlatformConnectionController(PlatformConnection connection, PlatformClient platform) {
+    public PlatformConnectionController(PlatformConnection connection, PlatformClient platform, org.springframework.jdbc.core.JdbcTemplate db) {
         this.connection = connection;
         this.platform = platform;
+        this.db = db;
     }
 
     public record StartConnection(@Positive Long productId) {}
@@ -30,8 +32,18 @@ public class PlatformConnectionController {
     @GetMapping
     public ResponseEntity<ApiResult<?>> status(Principal user) {
         boolean eligible = connection.isEligible(user.getName());
+        String state = "INELIGIBLE";
+        if (eligible) {
+            boolean consent = Boolean.TRUE.equals(db.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM media_registration_consents c
+                JOIN website_administrators a ON a.user_id=c.administrator_id
+                JOIN users u ON u.id=a.user_id WHERE u.login_enabled)
+                """, Boolean.class));
+            state = platform.hasActiveAuthorization() ? "CONNECTED"
+                : connection.credential()!=null ? "RECONNECT_REQUIRED" : consent ? "SYNCING" : "REGISTRATION_REQUIRED";
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResult.success(Map.of(
-            "eligible", eligible, "connected", eligible && platform.hasActiveAuthorization())));
+            "eligible", eligible, "connected", state.equals("CONNECTED"), "state", state)));
     }
 
     @PostMapping

@@ -6,6 +6,7 @@ import ReaderAccount from './features/account/ReaderAccount.jsx';
 import { request } from './api/request.js';
 import { useResource } from './hooks/useResource.js';
 import MediaAdConnection from '../../../shared/ui/MediaAdConnection.jsx';
+import PublisherAuthorization from '../../../shared/ui/PublisherAuthorization.jsx';
 import './styles.css';
 import '../../../shared/ui/field-focus.css';
 
@@ -56,7 +57,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   useEffect(() => {
-    if (window.location.pathname !== '/ad-platform') advertising.initializePersonalization();
+    if (!['/ad-platform', '/publisher-authorization'].includes(window.location.pathname)) advertising.initializePersonalization();
   }, []);
 
   useEffect(() => {
@@ -81,7 +82,10 @@ export default function App() {
     }
   }
 
-  return <BrowserRouter>
+  return <BrowserRouter><Routes>
+    <Route path="/ad-platform" element={<MediaAdConnection request={request} />} />
+    <Route path="/publisher-authorization" element={<PublisherAuthorization request={request} />} />
+    <Route path="/*" element={<>
     <NewsHeader user={user} signOut={signOut} loading={loading} />
     <main>{error && <p role="alert">{error}</p>}<Routes key={user?.id ?? 'guest'}>
       <Route path="/" element={<Feed />} />
@@ -89,8 +93,7 @@ export default function App() {
       <Route path="/posts/:id" element={<Feed detail user={user} />} />
       <Route path="/login" element={<ReaderAccount key="login" onLogin={setUser} />} />
       <Route path="/register" element={<ReaderAccount key="register" register onLogin={setUser} />} />
-      <Route path="/ad-platform" element={<MediaAdConnection request={request} />} />
-      <Route path="*" element={<p className="empty">页面不存在 <Link to="/">返回首页</Link></p>} />
-    </Routes></main>
-  </BrowserRouter>;
+        <Route path="*" element={<p className="empty">页面不存在 <Link to="/">返回首页</Link></p>} />
+    </Routes></main></>} />
+  </Routes></BrowserRouter>;
 }

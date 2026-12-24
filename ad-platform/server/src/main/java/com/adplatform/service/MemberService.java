@@ -21,6 +21,7 @@ public class MemberService {
   private final AccountService accountsService;
   private final OperationLogService audit;
   private final CredentialIssuer issuer;
+  private final PublisherOwnershipService ownership;
 
   public MemberService(
     MemberDao dao,
@@ -28,7 +29,7 @@ public class MemberService {
     CredentialDao credentials,
     AccountService accountsService,
     OperationLogService audit,
-    CredentialIssuer issuer
+    CredentialIssuer issuer, PublisherOwnershipService ownership
   ) {
     this.dao = dao;
     this.accounts = accounts;
@@ -36,6 +37,7 @@ public class MemberService {
     this.accountsService = accountsService;
     this.audit = audit;
     this.issuer = issuer;
+    this.ownership = ownership;
   }
 
   public Member own(String name) {
@@ -60,6 +62,7 @@ public class MemberService {
     var member = member(id, false);
     var m = Responses.member(member);
     m.put("credential", credentials.credential(id));
+    m.put("connection_active", ownership.connected(id));
     m.put("reviews", dao.reviews(id));
     m.put("account", Responses.account(accounts.account(member.accountId())));
     return m;
@@ -93,6 +96,7 @@ public class MemberService {
   @Transactional
   public void review(long id, String name, Review r) {
     var m = member(id, true);
+    if ("APPROVED".equals(r.result())) ownership.requireOwner(m);
     require("PENDING".equals(m.reviewStatus()), "该申请已处理，请刷新");
     require(
       !"REJECTED".equals(r.result()) ||

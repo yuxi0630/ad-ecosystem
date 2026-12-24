@@ -58,9 +58,10 @@ export function listBusiness(kind, role, from, to) {
 
 export function saveBusiness(kind, body, role, action) {
   if (kind === 'slots') {
-    const { siteId, title, format, size, status } = body;
+    const { siteId, title, status } = body;
+    const positionCode = body.positionCode || body.code;
     const path = '/ad-slots' + (body.id ? '/' + encodeURIComponent(body.id) : '');
-    return request(path, { method: body.id ? 'PUT' : 'POST', body: { siteId: siteId || null, title, format, size, status } });
+    return request(path, { method: body.id ? 'PUT' : 'POST', body: { siteId: siteId || null, title, positionCode, status } });
   }
   if (kind === 'interests') return request('/admin/interests/' + encodeURIComponent(body.id) + '/rebuild', { method: 'POST' });
   const path = '/ads' + (body.id ? '/' + encodeURIComponent(body.id) : '');
@@ -85,7 +86,7 @@ export function saveBusiness(kind, body, role, action) {
   });
 }
 
-export const deleteBusiness = id => request('/admin/interests/' + encodeURIComponent(id), { method: 'DELETE' });
+export const deleteBusiness = (id, kind) => request((kind === 'slots' ? '/ad-slots/' : '/admin/interests/') + encodeURIComponent(id), { method: 'DELETE' });
 
 export const interestDetail = id => request('/admin/interests/' + encodeURIComponent(id));
 

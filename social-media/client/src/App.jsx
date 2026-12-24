@@ -12,6 +12,7 @@ import AccountMenu from './features/auth/AccountMenu.jsx';
 import { useAuth } from './hooks/useAuth.js';
 import { request } from './api/request.js';
 import MediaAdConnection from '../../../shared/ui/MediaAdConnection.jsx';
+import PublisherAuthorization from '../../../shared/ui/PublisherAuthorization.jsx';
 import './styles.css';
 import './media.css';
 import './activity.css';
@@ -55,15 +56,18 @@ function Site({ auth }) {
     <Route path="/profile" element={<RequireMember auth={auth}><Profile activity={activity} reactions={reactions} /></RequireMember>} />
     <Route path="/login" element={<AuthPage key="login" auth={auth} />} />
     <Route path="/register" element={<AuthPage key="register" auth={auth} register />} />
-    <Route path="/ad-platform" element={<MediaAdConnection request={request} />} />
     <Route path="*" element={<section className="empty">页面不存在，<Link to="/">返回首页</Link></section>} />
   </Routes></main></>;
 }
 
 export default function App() {
   useEffect(() => {
-    if (window.location.pathname !== '/ad-platform') advertising.initializePersonalization();
+    if (!['/ad-platform', '/publisher-authorization'].includes(window.location.pathname)) advertising.initializePersonalization();
   }, []);
   const auth = useAuth();
-  return <BrowserRouter><Site key={auth.user?.id || 'guest'} auth={auth} /></BrowserRouter>;
+  return <BrowserRouter><Routes>
+    <Route path="/ad-platform" element={<MediaAdConnection request={request} />} />
+    <Route path="/publisher-authorization" element={<PublisherAuthorization key={auth.user?.id || 'guest'} request={request} />} />
+    <Route path="/*" element={<Site key={auth.user?.id || 'guest'} auth={auth} />} />
+  </Routes></BrowserRouter>;
 }

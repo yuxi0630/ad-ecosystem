@@ -1,0 +1,49 @@
+main.publisher-authorization {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  padding: 24px 20px;
+  color: #243247;
+  background: #f4f6f9;
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  --field-focus-color: #2454ac;
+}
+.publisher-authorization-layout { width: 100%; max-width: 440px; }
+.publisher-authorization-card { padding: 26px 30px; border: 1px solid #e5e9f0; border-radius: 14px; background: #fff; box-shadow: 0 8px 32px #24324708; }
+.publisher-authorization h1 { margin: 0 0 6px; color: #1d293d; font-size: 23px; font-weight: 600; line-height: 1.4; letter-spacing: -.5px; }
+.publisher-authorization-intro { margin: 0 0 18px; color: #77849a; font-size: 12px; }
+.publisher-authorization-details { margin: 0; padding: 16px; border: 1px solid #e9edf3; border-radius: 8px; background: #fafbfc; }
+.publisher-authorization-details div { display: grid; grid-template-columns: 66px minmax(0,1fr); gap: 14px; font-size: 13px; line-height: 1.6; }
+.publisher-authorization-details div + div { margin-top: 14px; padding-top: 14px; border-top: 1px solid #edf0f4; }
+.publisher-authorization-details dt { color: #77849a; }
+.publisher-authorization-details dd { margin: 0; color: #2c3b50; font-weight: 600; overflow-wrap: anywhere; }
+.publisher-authorization-details small { display: block; margin-top: 2px; color: #8993a3; font-size: 11px; font-weight: 400; }
+.publisher-authorization-tag { display: inline-block; margin-left: 8px; padding: 0 5px; border: 1px solid #e0e7f5; border-radius: 4px; color: #6d80a1; background: #f1f5fc; font-size: 10px; font-weight: 400; vertical-align: 1px; }
+.publisher-authorization-scope { padding: 18px 0 14px; }
+.publisher-authorization-scope h2 { margin: 0 0 12px; color: #536079; font-size: 12px; font-weight: 500; }
+.publisher-authorization-scope ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.publisher-authorization-scope li { position: relative; padding-left: 24px; }
+.publisher-authorization-scope li::before { position: absolute; top: 3px; left: 0; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; content: '✓'; color: #3c8a70; background: #edf6f2; font-size: 10px; }
+.publisher-authorization-scope strong { display: block; font-size: 13px; font-weight: 500; }
+.publisher-authorization-scope li span { display: block; margin-top: 1px; color: #8993a3; font-size: 11px; }
+.publisher-authorization-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 50px; padding: 12px 0; border-top: 1px solid #edf0f4; color: #77849a; font-size: 11px; }
+.publisher-authorization-avatar { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid #e7ebf3; border-radius: 50%; color: #61708c; background: #f5f7fb; font-size: 11px; font-weight: 600; }
+.publisher-authorization-identity strong { margin-left: 3px; color: #3b4960; font-weight: 500; }
+.publisher-authorization-identity button { margin-left: auto; padding: 0; min-height: 24px; border: 0; background: transparent; color: #2454ac; font: inherit; cursor: pointer; }
+.publisher-authorization-actions { display: flex; gap: 10px; margin-top: 8px; }
+.publisher-authorization-actions :is(a,button) { display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 10px 14px; border: 1px solid transparent; border-radius: 7px; font: inherit; font-size: 13px; font-weight: 500; line-height: 20px; text-align: center; text-decoration: none; cursor: pointer; transition: background .15s, border-color .15s; }
+.publisher-authorization-actions .publisher-authorization-cancel { flex: 1; border-color: #dfe4ed; color: #5a677d; background: #fff; }
+.publisher-authorization-actions .publisher-authorization-cancel:hover { background: #f7f9fc; border-color: #cbd3e0; }
+.publisher-authorization-actions .publisher-authorization-approve { flex: 2; color: #fff; background: #2454ac; }
+.publisher-authorization-actions .publisher-authorization-approve:hover { background: #1c448e; }
+.publisher-authorization-actions button:disabled { opacity: .6; cursor: wait; }
+.publisher-authorization :is(a,button):focus-visible { outline: 2px solid #2454ac; outline-offset: 3px; }
+.publisher-authorization-error { margin: 12px 0; padding: 10px 12px; border-radius: 7px; color: #b42318; background: #fff2f0; font-size: 12px; line-height: 1.7; }
+@media (max-width: 480px) { main.publisher-authorization { padding: 20px 16px; } .publisher-authorization-card { padding: 24px 22px; } }
+@media (prefers-reduced-motion: reduce) { .publisher-authorization-actions :is(a,button) { transition: none; } }

@@ -140,7 +140,16 @@ public class SiteConnection {
         }
     }
 
+    public void acceptCredential(String key,String secret) throws IOException {
+        if (!valid(key,secret)) throw new IllegalArgumentException("Invalid credential");
+        var current=credential();
+        if(current==null || !current.apiKey().equals(key) || !current.secret().equals(secret)) save(key,secret);
+    }
+
     private String callback() { return site.resolve(callbackPath).toString(); }
+    public URI siteUrl() { return site; }
+    public URI platformPublicUrl() { return platformPublic; }
+    public URI platformApiUrl() { return platformApi; }
     private URI result(String status) { return site.resolve(returnPath + "?adConnection=" + status); }
 
     private static boolean secure(URI uri) {

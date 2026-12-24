@@ -1,19 +1,13 @@
-package com.newsmedia.dao;
+package com.socialmedia.dao;
 
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class MediaAdDao {
+public class AdReceiptDao {
     private final JdbcTemplate db;
-    public MediaAdDao(JdbcTemplate db) { this.db = db; }
-
-    public boolean enabled(String slot) {
-        return Boolean.TRUE.equals(db.queryForObject("""
-            SELECT EXISTS(SELECT 1 FROM ad_slot_configs WHERE code=? AND enabled)
-            """, Boolean.class, slot));
-    }
+    public AdReceiptDao(JdbcTemplate db) { this.db = db; }
 
     public void issue(UUID delivery, UUID viewer) {
         db.update("INSERT INTO ad_receipts(delivery_id,viewer) VALUES (?,?) ON CONFLICT DO NOTHING", delivery, viewer);

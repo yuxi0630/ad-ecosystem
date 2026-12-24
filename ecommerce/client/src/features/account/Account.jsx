@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useShopSession } from '../../hooks/useShopSession.js';
 import { mutate } from '../../api/business.js';
 import '../../../../../shared/ui/password-visibility.css';
@@ -12,6 +12,7 @@ export default function Account({ register = false, profile = false }) {
   const [channel, setChannel] = useState('email');
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const action = profile ? '保存资料' : register ? '注册' : '登录';
 
   async function submit(event) {
@@ -32,7 +33,8 @@ export default function Account({ register = false, profile = false }) {
         navigate('/', { replace: true });
       } else {
         await login(fields);
-        navigate('/');
+        const target=location.state?.from || new URLSearchParams(location.search).get('returnTo');
+        navigate(typeof target==='string' && target.startsWith('/') && !target.startsWith('//') ? target : '/');
       }
     } catch (err) {
       setError(err.message);

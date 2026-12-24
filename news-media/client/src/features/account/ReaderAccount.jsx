@@ -8,7 +8,9 @@ export default function ReaderAccount({ register, onLogin }) {
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [channel, setChannel] = useState('email');
-  const { state } = useLocation();
+  const { state, search } = useLocation();
+  const authorizationReturn = new URLSearchParams(search).get('returnTo');
+  const returnTo = authorizationReturn?.startsWith('/publisher-authorization?') ? authorizationReturn : null;
   const navigate = useNavigate();
 
   async function submit(event) {
@@ -22,7 +24,7 @@ export default function ReaderAccount({ register, onLogin }) {
         method: 'POST', body: register ? { username, password, contact } : { username, password },
       });
       onLogin(user);
-      navigate(state?.from || '/', { replace: true });
+      navigate(returnTo || state?.from || '/', { replace: true });
     } catch (exception) {
       setError(exception.message);
     } finally {
@@ -45,7 +47,7 @@ export default function ReaderAccount({ register, onLogin }) {
         <label htmlFor="reader-password">密码</label>
         <div className="reader-password">
           <input id="reader-password" name="password" type={showPassword ? 'text' : 'password'}
-            autoComplete={register ? 'new-password' : 'current-password'} required minLength={8} maxLength={72}
+            autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 8 : undefined} maxLength={72}
             placeholder={register ? '至少 8 个字符' : '输入密码'} />
           <button className="password-visibility" type="button" aria-controls="reader-password"
             aria-label={showPassword ? '隐藏密码' : '显示密码'} data-password-visible={showPassword}

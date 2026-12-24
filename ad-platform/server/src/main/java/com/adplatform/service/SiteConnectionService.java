@@ -24,13 +24,15 @@ public class SiteConnectionService {
     private final MemberService members;
     private final CredentialIssuer issuer;
     private final OperationLogService audit;
+    private final PublisherOwnershipService ownership;
 
     public SiteConnectionService(JdbcTemplate db, MemberService members, CredentialIssuer issuer,
-                                 OperationLogService audit) {
+                                 OperationLogService audit, PublisherOwnershipService ownership) {
         this.db = db;
         this.members = members;
         this.issuer = issuer;
         this.audit = audit;
+        this.ownership = ownership;
     }
 
     public Map<String, String> preview(String username, String callback) {
@@ -70,6 +72,19 @@ public class SiteConnectionService {
             code, callback, challenge(verifier));
         if (result.isEmpty()) throw reject("授权码无效或已过期，请重新连接");
         var credential = result.getFirst();
+        var owner = db.query("SELECT member_id FROM site_credentials WHERE api_key=?", (rs, row) -> rs.getLong(1), credential.getKey());
+        var member = members.member(owner.getFirst(), true);
+        ownership.requireOwner(member);
+        String callbackPath = "PUBLISHER".equals(member.memberType()) ? MEDIA_CALLBACK_PATH : CALLBACK_PATH;
+        if (!URI.create(member.websiteUrl()).resolve(callbackPath).toString().equals(callback)) {
+            throw reject("网站资料已变更，请重新发起连接");
+        }
+        if ("PUBLISHER".equals(member.memberType())) {
+            db.update("""
+                INSERT INTO publisher_connections(member_id,api_key) VALUES (?,?)
+                ON CONFLICT(member_id) DO UPDATE SET api_key=excluded.api_key,connected_at=now()
+                """, member.id(), credential.getKey());
+        }
         try {
             return Map.of("apiKey", credential.getKey(), "apiSecret",
                 new String(issuer.decrypt(credential.getValue()), StandardCharsets.UTF_8));
@@ -85,6 +100,7 @@ public class SiteConnectionService {
 
     private Member eligibleMember(String username, String callback) {
         var member = members.own(username);
+        ownership.requireOwner(member);
         String path = switch (member.memberType()) {
             case "ADVERTISER" -> CALLBACK_PATH;
             case "PUBLISHER" -> MEDIA_CALLBACK_PATH;

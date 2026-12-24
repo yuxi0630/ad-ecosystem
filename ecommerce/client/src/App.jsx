@@ -1,3 +1,5 @@
+import PublisherAuthorization from '../../../shared/ui/PublisherAuthorization.jsx';
+import { request } from './api/request.js';
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link, Navigate, useMatch } from 'react-router-dom';
 import ShopProvider from './features/account/ShopProvider.jsx';
@@ -18,6 +20,8 @@ function Guard({ children, merchant = false }) {
 }
 function Site() {
   const merchantPage = useMatch('/merchant');
+  const authorizationPage = useMatch('/publisher-authorization');
+  if (authorizationPage) return <PublisherAuthorization request={request} advertiser />;
   if (merchantPage) return <Guard merchant><Merchant /></Guard>;
   return <><ShopHeader /><main><Routes>
     <Route path="/" element={<Catalog />} /><Route path="/products" element={<Catalog />} /><Route path="/products/:id" element={<Catalog detail />} />

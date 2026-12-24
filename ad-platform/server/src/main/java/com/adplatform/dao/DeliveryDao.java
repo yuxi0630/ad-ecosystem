@@ -36,17 +36,22 @@ public class DeliveryDao {
     }
 
     public List<AdSlot> slots(UUID site) {
-        if (site == null) return db.query("SELECT * FROM ad_slots ORDER BY id DESC", SLOT);
-        return db.query("SELECT * FROM ad_slots WHERE site_id=? ORDER BY id DESC", SLOT, site);
+        if (site == null) return db.query("SELECT * FROM ad_slots WHERE deleted_at IS NULL ORDER BY id DESC", SLOT);
+        return db.query("SELECT * FROM ad_slots WHERE site_id=? AND deleted_at IS NULL ORDER BY id DESC", SLOT, site);
+    }
+
+    public String publisherWebsite(UUID site) {
+        return db.query("SELECT m.website_url FROM site_credentials c JOIN members m ON m.id=c.member_id WHERE c.site_id=?",
+            (rs, row) -> rs.getString(1), site).stream().findFirst().orElse(null);
     }
 
     public AdSlot slot(UUID site, String code) {
-        return db.query("SELECT * FROM ad_slots WHERE site_id=? AND code=? AND status='ACTIVE'", SLOT, site, code)
+        return db.query("SELECT * FROM ad_slots WHERE site_id=? AND code=? AND status='ACTIVE' AND deleted_at IS NULL", SLOT, site, code)
             .stream().findFirst().orElse(null);
     }
 
     public AdSlot slot(long id) {
-        return db.query("SELECT * FROM ad_slots WHERE id=?", SLOT, id).stream().findFirst().orElse(null);
+        return db.query("SELECT * FROM ad_slots WHERE id=? AND deleted_at IS NULL", SLOT, id).stream().findFirst().orElse(null);
     }
 
     public long insertSlot(UUID site, String code, String title, String format, String size, String status) {
@@ -56,8 +61,12 @@ public class DeliveryDao {
     }
 
     public boolean updateSlot(long id, UUID site, String code, String title, String format, String size, String status) {
-        return db.update("UPDATE ad_slots SET code=?,title=?,format=?,size=?,status=? WHERE id=? AND site_id=?",
+        return db.update("UPDATE ad_slots SET code=?,title=?,format=?,size=?,status=? WHERE id=? AND site_id=? AND deleted_at IS NULL",
             code,title,format,size,status,id,site) == 1;
+    }
+
+    public boolean deleteSlot(long id, UUID site) {
+        return db.update("UPDATE ad_slots SET status='DISABLED',deleted_at=now() WHERE id=? AND site_id=? AND deleted_at IS NULL", id, site) == 1;
     }
 
     public List<Candidate> eligible(OffsetDateTime now, AdSlot slot) {
@@ -83,7 +92,7 @@ public class DeliveryDao {
                         rs.getString("category"), Set.of((String[]) tags.getArray()), rs.getString("billing_type"),
                         rs.getBigDecimal("unit_price"), rs.getLong("impressions"), rs.getLong("clicks"));
                 } finally { tags.free(); }
-            }, now, now, slot.code(), slot.size().replace('x', '×'));
+            }, now, now, AdPosition.find(slot.code()).creativeFormat(), slot.size().replace('x', '×'));
     }
 
     public void delivered(UUID delivery, Candidate ad, AdSlot slot, UUID visitor, BigDecimal share) {

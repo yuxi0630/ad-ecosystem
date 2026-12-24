@@ -14,6 +14,7 @@ const paths = {
   play: "m9 5 11 7-11 7Z",
   check: "m5 12 4 4 10-10",
   pause: "M9 5v14m6-14v14",
+  info: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-9v.01",
 };
 
 export default function Icon({ name, size = 18 }) {

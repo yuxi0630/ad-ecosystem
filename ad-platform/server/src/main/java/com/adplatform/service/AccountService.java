@@ -12,7 +12,6 @@ import org.springframework.security.authentication.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -21,17 +20,14 @@ public class AccountService {
   private final AccountDao accounts;
   private final PasswordEncoder encoder;
 
-  private final MemberDao members;
   private final AuthenticationManager manager;
 
   public AccountService(
     AccountDao accounts,
-    MemberDao members,
     PasswordEncoder encoder,
     AuthenticationManager manager
   ) {
     this.accounts = accounts;
-    this.members = members;
     this.encoder = encoder;
     this.manager = manager;
   }
@@ -67,21 +63,6 @@ public class AccountService {
       "密码最多72字节"
     );
     accounts.password(a.id(), encoder.encode(p.newPassword()));
-  }
-
-  @Transactional
-  public void register(Registration r) {
-    require(
-      r.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length <=
-        72,
-      "密码最多72字节"
-    );
-    long id = accounts.createAccount(
-      r.username(),
-      encoder.encode(r.password()),
-      r.role()
-    );
-    members.createMember(id, r.role(), r.application());
   }
 
   public Authentication authenticate(Login login) {

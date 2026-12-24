@@ -1,19 +1,20 @@
 package com.adplatform.controller;
 
 import com.adplatform.dto.ApiResult;
-import com.adplatform.service.*;
+import com.adplatform.service.RecommendationService;
+import com.adplatform.service.SlotService;
 import jakarta.servlet.http.*;
 import jakarta.validation.constraints.*;
 import java.io.IOException;
 import java.util.UUID;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api")
 public class DeliveryController {
-    public record AdRequest(@NotBlank @Pattern(regexp = "banner|sidebar|feed") String slot,
-                            @Size(max = 60) String contextCategory, UUID visitorId, UUID accountSubject) {}
+    public record AdRequest(@NotBlank @Pattern(regexp = "banner|sidebar|feed|article-comments") String positionCode, @NotNull UUID siteCode,
+                            @Size(max = 60) String contextCategory, UUID visitorId, UUID accountSubject,
+                            @Size(max = 50) java.util.List<@NotNull @Positive Long> excludeAdIds) {}
     private final SiteRequest requests;
     private final RecommendationService recommendations;
     private final SlotService slots;
@@ -28,27 +29,20 @@ public class DeliveryController {
     public ApiResult<?> request(HttpServletRequest request, HttpServletResponse response) throws IOException {
         var verified = requests.read(request, response, AdRequest.class);
         var input = verified.input();
-        return ApiResult.success(recommendations.request(verified.site(), input.slot(), input.contextCategory(),
-            input.visitorId(), input.accountSubject()));
+        if (!verified.site().siteId().equals(input.siteCode())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "媒体站点编码不匹配");
+        }
+        return ApiResult.success(recommendations.request(verified.site(), input.positionCode(), input.contextCategory(),
+            input.visitorId(), input.accountSubject(), input.excludeAdIds() == null ? java.util.Set.of() : java.util.Set.copyOf(input.excludeAdIds())));
     }
 
-    @GetMapping("/ad-slots")
-    public ApiResult<?> list(Authentication authentication) {
-        return ApiResult.success(slots.list(authentication.getName(), admin(authentication)));
+    @PostMapping("/site/ad-config")
+    public ApiResult<?> config(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        var verified = requests.read(request, response, java.util.Map.class);
+        if (!"PUBLISHER".equals(verified.site().memberType())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "仅媒体可读取展示位置");
+        }
+        return ApiResult.success(java.util.Map.of("siteCode", verified.site().siteId(), "positions", slots.positionsForWebsite(verified.site().websiteUrl())));
     }
 
-    @PostMapping("/ad-slots")
-    public ApiResult<?> create(Authentication authentication, @RequestBody SlotService.Input input) {
-        return ApiResult.success(slots.save(authentication.getName(), admin(authentication), null, input));
-    }
-
-    @PutMapping("/ad-slots/{id}")
-    public ApiResult<?> update(Authentication authentication, @PathVariable long id, @RequestBody SlotService.Input input) {
-        return ApiResult.success(slots.save(authentication.getName(), admin(authentication), id, input));
-    }
-
-    private static boolean admin(Authentication authentication) {
-        return authentication.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_ADMIN"));
-    }
 }
-

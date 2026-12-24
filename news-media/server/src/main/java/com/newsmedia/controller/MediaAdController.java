@@ -9,6 +9,8 @@ import java.time.OffsetDateTime;
 import java.security.Principal;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 
 @RestController
 @RequestMapping("/api")
@@ -19,13 +21,19 @@ public class MediaAdController {
         this.service = service;
     }
 
+    @GetMapping("/ad-config")
+    public ResponseEntity<ApiResult<?>> config() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResult.success(service.configuration()));
+    }
+
     @GetMapping("/ad")
-    public ApiResult<?> ad(HttpServletRequest request, @CookieValue(name = VisitorController.COOKIE, required = false) String cookie,
-                           @RequestParam(defaultValue = "sidebar") String slot,
-                           @RequestParam(defaultValue = "") String contextCategory, Principal principal) {
+    public ResponseEntity<ApiResult<?>> ad(HttpServletRequest request, @CookieValue(name = VisitorController.COOKIE, required = false) String cookie,
+                           @RequestParam UUID siteCode, @RequestParam String positionCode,
+                           @RequestParam(defaultValue = "") String contextCategory,
+                           @RequestParam(required = false) java.util.List<Long> excludeAdIds, Principal principal) {
         var username = principal == null ? null : principal.getName();
-        return ApiResult.success(service.request(viewer(request.getSession(), true), VisitorController.cookieId(cookie),
-            username, slot, contextCategory));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResult.success(service.request(viewer(request.getSession(), true), VisitorController.cookieId(cookie),
+            username, siteCode, positionCode, contextCategory, excludeAdIds)));
     }
 
     @PostMapping("/events/impression")

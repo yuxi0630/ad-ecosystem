@@ -33,5 +33,5 @@
 
 - 四个前端分别执行 `npm run lint` 和 `npm run build`，平台另有 `npm run check:routes`。
 
-接口、数据规则与验收记录见 [后端接口](docs/project-reference.md#接口与业务规则)、[数据库设计](docs/project-reference.md#数据库设计)、[需求与开发计划](docs/requirements.md) 和 [验收记录](docs/project-reference.md#联调与验收)。
+接口、数据规则与验收记录见 [后端接口](docs/project-reference.md#接口与业务规则)、[数据库设计](docs/project-reference.md#数据库设计)、[需求与开发计划](docs/requirements.md) 和 [验收记录](docs/project-reference.md#联调与验收)。各模块职责及清理说明见 [代码结构](docs/code-structure.md)。
 

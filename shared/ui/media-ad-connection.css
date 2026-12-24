@@ -1,27 +1,6 @@
-.media-ad-connection {
-  width: min(calc(100% - 32px), 480px);
-  margin: 32px auto;
-  padding: 24px;
-  background: #fff;
-  border: 1px solid #dbe3eb;
-}
-.media-ad-connection h1 { margin: 0 0 12px; }
-.media-ad-connection p { margin: 0 0 10px; }
-.media-ad-connection-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 24px;
-}
-.media-ad-connection-actions button {
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 0;
-  background: #2454ac;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-.media-ad-connection-actions button:disabled { opacity: .65; cursor: wait; }
+.media-connection-login { display: grid; gap: 14px; margin: 4px 0 20px; padding-top: 18px; border-top: 1px solid #edf0f4; }
+.media-connection-login label { display: grid; gap: 6px; color: #536079; font-size: 12px; }
+.media-connection-login input { width: 100%; min-width: 0; height: 40px; padding: 9px 11px; border: 1px solid #dfe4ed; border-radius: 6px; color: #243247; background: #fff; font: inherit; font-size: 13px; }
+.media-connection-password { position: relative; }
+.media-connection-password input { padding-right: 52px; }
+.media-connection-password button { position: absolute; right: 8px; top: 6px; min-height: 28px; padding: 0 5px; border: 0; color: #77849a; background: transparent; font: inherit; font-size: 11px; cursor: pointer; }

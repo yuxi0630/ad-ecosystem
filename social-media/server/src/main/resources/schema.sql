@@ -97,14 +97,32 @@ WHERE posts.owner_id IS NULL AND posts.title=EXCLUDED.title
   AND posts.body LIKE '%但记录下来之后，就成了可以重新翻看的片刻。';
 SELECT setval('posts_id_seq', GREATEST((SELECT max(id) FROM posts),(SELECT last_value FROM posts_id_seq)));
 
-CREATE TABLE IF NOT EXISTS ad_slot_configs (
-    code VARCHAR(16) PRIMARY KEY,
-    enabled BOOLEAN NOT NULL DEFAULT true
-);
-INSERT INTO ad_slot_configs(code) VALUES ('feed') ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS ad_receipts (
     delivery_id UUID PRIMARY KEY,
     viewer UUID NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL DEFAULT now()+interval '1 day'
 );
 CREATE INDEX IF NOT EXISTS ad_receipts_expires_idx ON ad_receipts(expires_at);
+
+-- Only operations can grant website administration; public registration cannot.
+CREATE TABLE IF NOT EXISTS website_administrators (
+    user_id BIGINT PRIMARY KEY REFERENCES users(id),
+    granted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS publisher_authorization_grants (
+    code UUID PRIMARY KEY,
+    request_id UUID NOT NULL UNIQUE,
+    username VARCHAR(64) NOT NULL,
+    origin VARCHAR(500) NOT NULL,
+    approved BOOLEAN NOT NULL,
+    administrator_id BIGINT NOT NULL REFERENCES users(id),
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT now()+interval '2 minutes'
+);
+
+ALTER TABLE publisher_authorization_grants ADD COLUMN IF NOT EXISTS connection_token VARCHAR(36);
+ALTER TABLE publisher_authorization_grants ADD COLUMN IF NOT EXISTS full_access BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS media_registration_consents (
+ request_id UUID PRIMARY KEY,connection_token VARCHAR(36) NOT NULL,
+ administrator_id BIGINT NOT NULL REFERENCES users(id),authorized_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
