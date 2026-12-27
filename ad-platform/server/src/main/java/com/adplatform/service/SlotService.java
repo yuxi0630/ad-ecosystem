@@ -41,9 +41,9 @@ public class SlotService {
 
     @Transactional
     public AdSlot save(String user, boolean admin, Long id, Input input) {
-        UUID site = admin ? input.siteId() : own(user);
+        if (admin) throw error(HttpStatus.FORBIDDEN, "管理员仅可查看广告位，请由所属媒体操作");
+        UUID site = own(user);
         if (site == null || !dao.publisherSite(site)) throw error(HttpStatus.CONFLICT, "媒体站点凭证未启用");
-        if (admin) ownership.requireConnected(site);
         var position = AdPosition.find(input.positionCode());
         if (position == null) throw error(HttpStatus.BAD_REQUEST, "请选择媒体预设展示位置");
         String code = position.positionCode();
@@ -73,7 +73,8 @@ public class SlotService {
 
     @Transactional
     public void delete(String user, boolean admin, long id) {
-        UUID site = admin ? null : own(user);
+        if (admin) throw error(HttpStatus.FORBIDDEN, "管理员仅可查看广告位，请由所属媒体操作");
+        UUID site = own(user);
         var existing = dao.slot(id);
         if (existing == null || (site != null && !existing.siteId().equals(site))
                 || !dao.deleteSlot(id, existing.siteId())) {

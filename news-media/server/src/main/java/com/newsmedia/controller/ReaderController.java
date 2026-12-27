@@ -23,14 +23,32 @@ public class ReaderController {
     record Credentials(@NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,24}") String username,
                        @NotBlank @Size(max = 72) String password) {}
     record Registration(@NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,24}") String username,
-                        @NotBlank @Size(min = 8, max = 72) String password,
-                        @NotNull @Valid RegistrationContact contact) {}
+                        @NotBlank @Size(min = 6, max = 72) String password,
+                        @NotNull @Valid RegistrationContact contact,
+                               @AssertTrue(message="请勾选个性化广告授权后注册") boolean advertisingAuthorized) {}
     record Session(Reader user) {}
+    record ProfileInput(@NotBlank @Size(max = 40) String nickname) {}
     private final ReaderService readers;
 
     public ReaderController(ReaderService readers) {
         this.readers = readers;
     }
+
+    private String currentUser(Principal principal) {
+        if (principal == null) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录");
+        return principal.getName();
+    }
+
+    @GetMapping("/reader/profile")
+    public ApiResult<?> profile(Principal principal) { return ApiResult.success(readers.profile(currentUser(principal))); }
+
+    @PutMapping("/reader/profile")
+    public ApiResult<?> profile(Principal principal, @Valid @RequestBody ProfileInput input) {
+        return ApiResult.success(readers.updateProfile(currentUser(principal), input.nickname()));
+    }
+
+    @GetMapping("/reader/comments")
+    public ApiResult<?> comments(Principal principal) { return ApiResult.success(readers.ownComments(currentUser(principal))); }
 
     @GetMapping("/auth/session")
     public ApiResult<Session> session(Principal principal) {

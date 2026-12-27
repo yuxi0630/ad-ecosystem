@@ -46,6 +46,41 @@ INSERT INTO tags(name) VALUES ('设计'), ('日常'), ('轻量'), ('无线') ON 
 
 
 ALTER TABLE products ADD COLUMN IF NOT EXISTS synced_version TIMESTAMPTZ;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS catalog_sync_revision SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS synced_target VARCHAR(100);
+
+-- PostgreSQL delivers NOTIFY only after commit. Sync bookkeeping does not emit events.
+-- Use a SQL string body so Spring's startup script parser keeps internal semicolons together.
+CREATE OR REPLACE FUNCTION notify_catalog_product_change() RETURNS trigger AS '
+BEGIN
+    IF TG_OP = ''INSERT'' THEN
+        PERFORM pg_notify(''ecommerce_catalog_changed'', '''');
+    ELSIF ROW(NEW.name,NEW.price,NEW.category,NEW.description,NEW.image_url,NEW.status,NEW.merchant_id,NEW.updated_at)
+        IS DISTINCT FROM ROW(OLD.name,OLD.price,OLD.category,OLD.description,OLD.image_url,OLD.status,OLD.merchant_id,OLD.updated_at) THEN
+        NEW.updated_at := GREATEST(clock_timestamp(),OLD.updated_at + interval ''1 microsecond'');
+        PERFORM pg_notify(''ecommerce_catalog_changed'', '''');
+    END IF;
+    RETURN NEW;
+END;
+' LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS catalog_product_changed ON products;
+CREATE TRIGGER catalog_product_changed BEFORE INSERT OR UPDATE ON products
+FOR EACH ROW EXECUTE FUNCTION notify_catalog_product_change();
+
+CREATE OR REPLACE FUNCTION notify_catalog_tag_change() RETURNS trigger AS '
+BEGIN
+    IF TG_OP <> ''INSERT'' THEN
+        UPDATE products SET updated_at=GREATEST(clock_timestamp(),updated_at+interval ''1 microsecond'') WHERE id=OLD.product_id;
+    END IF;
+    IF TG_OP <> ''DELETE'' THEN
+        UPDATE products SET updated_at=GREATEST(clock_timestamp(),updated_at+interval ''1 microsecond'') WHERE id=NEW.product_id;
+    END IF;
+    RETURN NULL;
+END;
+' LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS catalog_tag_changed ON product_tags;
+CREATE TRIGGER catalog_tag_changed AFTER INSERT OR UPDATE OR DELETE ON product_tags
+FOR EACH ROW EXECUTE FUNCTION notify_catalog_tag_change();
 CREATE TABLE IF NOT EXISTS ad_submissions (
     id UUID PRIMARY KEY,
     merchant_id BIGINT NOT NULL REFERENCES merchants(user_id),
@@ -169,3 +204,20 @@ CREATE TABLE IF NOT EXISTS media_registration_consents (
  request_id UUID PRIMARY KEY,connection_token VARCHAR(36) NOT NULL,
  administrator_id BIGINT NOT NULL REFERENCES users(id),authorized_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE media_registration_consents ADD COLUMN IF NOT EXISTS credential_version TIMESTAMPTZ;
+
+-- Consent version zero denotes the former automatic opt-in; ask for an explicit choice after upgrade.
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS consent_version BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS reported_version BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS consent_account UUID;
+ALTER TABLE browse_records ADD COLUMN IF NOT EXISTS consent_version BIGINT NOT NULL DEFAULT 0;
+
+UPDATE visitors SET consent='denied',consent_version=1,synced=false WHERE pending_revoke AND consent_version=0;
+CREATE INDEX IF NOT EXISTS visitors_consent_pending_idx ON visitors(pending_revoke DESC,id) WHERE consent_version>reported_version;
+
+-- Registered users keep the existing default authorization; new registrations must explicitly submit the checkbox.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_allowed BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_version BIGINT NOT NULL DEFAULT 1;
+
+ALTER TABLE browse_records ADD COLUMN IF NOT EXISTS account_consent_version BIGINT NOT NULL DEFAULT 0;

@@ -15,6 +15,9 @@ public class MediaRegistrationAuthorization {
     private final ObjectMapper mapper;
     private final SiteConnection connection;
     private final MediaConnectionAccess access;
+    private final java.util.concurrent.ScheduledExecutorService pushRecovery = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(task -> {
+        var thread = new Thread(task, "credential-push-recovery"); thread.setDaemon(true); return thread;
+    });
     public MediaRegistrationAuthorization(JdbcTemplate db,ObjectMapper mapper,SiteConnection connection,MediaConnectionAccess access) {
         this.db=db; this.mapper=mapper; this.connection=connection; this.access=access;
     }
@@ -94,35 +97,66 @@ public class MediaRegistrationAuthorization {
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay=60000)
     public void expire() {db.update("DELETE FROM publisher_authorization_grants WHERE expires_at<now()");}
 
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=10000,initialDelay=3000)
-    public void synchronizeCredentials() {
+    // One-time upgrade/recovery handshake at startup, never a credential polling loop.
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void enableCredentialPush() {
         var consents=db.query("""
             SELECT c.request_id,c.connection_token FROM media_registration_consents c
             JOIN website_administrators a ON a.user_id=c.administrator_id
             JOIN users u ON u.id=a.user_id WHERE u.login_enabled
+            AND NOT EXISTS(SELECT 1 FROM media_registration_consents newer
+                WHERE newer.administrator_id=c.administrator_id AND newer.authorized_at>c.authorized_at)
             """,(rs,row)->Map.entry(rs.getObject(1,UUID.class),rs.getString(2)));
         for(var consent:consents) {
+            registerPush(consent);
+        }
+    }
+
+    private void registerPush(Map.Entry<UUID,String> consent) {
             try {
                 var client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
                 var body=Map.<String,Object>of("request",consent.getKey(),"token",consent.getValue());
-                var read=HttpRequest.newBuilder(connection.platformApiUrl().resolve("/api/site/registration-connection/read"))
+                var read=HttpRequest.newBuilder(connection.platformApiUrl().resolve("/api/site/registration-connection/enable-push"))
                     .timeout(Duration.ofSeconds(5)).header("Content-Type","application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(body))).build();
-                var response=client.send(read,HttpResponse.BodyHandlers.ofByteArray());
-                if(response.statusCode()!=200) continue;
-                var data=mapper.readTree(response.body());
-                String key=data.path("apiKey").asText();
-                connection.acceptCredential(key,data.path("apiSecret").asText());
-                var ack=new HashMap<String,Object>(body);
-                ack.put("apiKey",key);
-                var confirm=HttpRequest.newBuilder(connection.platformApiUrl().resolve("/api/site/registration-connection/ack"))
-                    .timeout(Duration.ofSeconds(5)).header("Content-Type","application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(ack))).build();
-                client.send(confirm,HttpResponse.BodyHandlers.discarding());
+                var response = client.send(read,HttpResponse.BodyHandlers.discarding());
+                if (response.statusCode() >= 500) retryPushRegistration(consent);
             } catch(InterruptedException error) {Thread.currentThread().interrupt();return;}
             catch(java.io.IOException|tools.jackson.core.JacksonException|IllegalArgumentException error) {
-                org.slf4j.LoggerFactory.getLogger(getClass()).warn("Automatic platform connection will retry: {}",error.getClass().getSimpleName());
+                org.slf4j.LoggerFactory.getLogger(getClass()).warn("Credential push recovery registration failed: {}",error.getClass().getSimpleName());
+                retryPushRegistration(consent);
             }
-        }
     }
+
+    private void retryPushRegistration(Map.Entry<UUID,String> consent) {
+        if (!pushRecovery.isShutdown()) pushRecovery.schedule(() -> registerPush(consent), 30, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    @jakarta.annotation.PreDestroy public void stopPushRecovery() { pushRecovery.shutdownNow(); }
+
+    @org.springframework.transaction.annotation.Transactional(rollbackFor=java.io.IOException.class)
+    public synchronized void receive(MediaRegistrationController.CredentialDelivery delivery) throws java.io.IOException {
+        var rows = db.query("""
+            SELECT c.connection_token,c.credential_version FROM media_registration_consents c
+            JOIN website_administrators a ON a.user_id=c.administrator_id
+            JOIN users u ON u.id=a.user_id WHERE c.request_id=? AND u.login_enabled
+            AND NOT EXISTS(SELECT 1 FROM media_registration_consents newer
+                WHERE newer.administrator_id=c.administrator_id AND newer.authorized_at>c.authorized_at)
+            FOR UPDATE OF c
+            """, (rs, row) -> new Consent(rs.getString(1), rs.getTimestamp(2)), delivery.request());
+        if (rows.isEmpty() || !java.security.MessageDigest.isEqual(
+                rows.getFirst().token().getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                delivery.token().getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "站点授权不存在或已撤销");
+        }
+        var previous = rows.getFirst().version();
+        if (previous != null && delivery.version().isBefore(previous.toInstant())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "凭证推送版本已过期");
+        }
+        connection.acceptCredential(delivery.apiKey(), delivery.apiSecret());
+        db.update("UPDATE media_registration_consents SET credential_version=? WHERE request_id=?",
+            java.sql.Timestamp.from(delivery.version()), delivery.request());
+    }
+
+    private record Consent(String token, java.sql.Timestamp version) {}
 }

@@ -2,8 +2,8 @@ const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY
 const pageSize = 8;
 
 export default function ProductInventory({
-  products, categories, filters, page, setPage, productsWithAds, canCreateAds,
-  checkingAd, changing, onCreateAd, onChangeStatus, openDialog,
+  products, categories, filters, page, setPage,
+  changing, onChangeStatus, openDialog,
 }) {
   const { query, category, status, setQuery, setCategory, setStatus } = filters;
   const catalog = products.data ?? [];
@@ -46,9 +46,6 @@ export default function ProductInventory({
             <td><div className="ops-actions">
               <button type="button" onClick={() => openDialog('product', product)}>编辑</button>
               <button type="button" disabled={changing !== null} onClick={() => onChangeStatus(product)}>{active ? '下架' : '上架'}</button>
-              {productsWithAds.has(product.id) ? <span className="ops-ad-present">已创建广告</span> : canCreateAds && (
-                <button type="button" disabled={!active || checkingAd} onClick={() => onCreateAd(product)}>创建广告</button>
-              )}
               <button className="ops-delete" type="button" onClick={() => openDialog('delete', product)}>删除</button>
             </div></td>
           </tr>;

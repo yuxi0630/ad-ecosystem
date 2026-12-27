@@ -1,4 +1,6 @@
 const paths = {
+  refresh: "M20 7v5h-5M4 17v-5h5m-4.5-3a8 8 0 0 1 13-4L20 8M4 16l2.5 3a8 8 0 0 0 13-4",
+  products: "M3 7l9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10",
   brand: "M3 19h18M6 15v-4m6 4V5m6 10V8",
   dashboard: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   members: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",

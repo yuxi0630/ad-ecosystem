@@ -15,6 +15,19 @@ public class MediaRegistrationController {
     public MediaRegistrationController(MediaRegistrationAuthorization service) {this.service=service;}
     public record Decision(@NotNull UUID request,@NotNull Boolean approved) {}
     public record Redemption(@NotNull UUID request,@NotNull UUID code) {}
+    public record CredentialDelivery(@NotNull UUID request,
+        @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=100) String token,
+        @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=100) String apiKey,
+        @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=100) String apiSecret,
+        @NotNull java.time.Instant version) {
+        @Override public String toString() { return "CredentialDelivery[redacted]"; }
+    }
+
+    @PostMapping("/credentials")
+    public ResponseEntity<Void> receive(@Valid @RequestBody CredentialDelivery input) throws java.io.IOException {
+        service.receive(input);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
 
     @GetMapping
     public ResponseEntity<Map<String,Object>> preview(@RequestParam UUID request,Principal principal) {

@@ -36,5 +36,11 @@ public class NewsController {
         var username = principal == null ? null : principal.getName();
         return ApiResult.success(service.comment(id, username, input.body()));
     }
+
+    @DeleteMapping("/comments/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteComment(@PathVariable long id, Principal principal) {
+        service.deleteComment(id, principal == null ? null : principal.getName());
+    }
 }
 

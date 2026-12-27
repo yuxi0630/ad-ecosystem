@@ -12,7 +12,7 @@ class PlatformConnectionControllerTest {
  final PlatformConnection connection=new PlatformConnection(null,URI.create("http://localhost:3001"),URI.create("http://localhost:3002"),URI.create("http://localhost:8082"),"ecommerce","test") {
    @Override public Credential credential() {return stored ? new Credential("key","secret") : null;}
  };
- final PlatformClient platform=new PlatformClient(null,"http://localhost:8082","","",connection) {
+ final PlatformClient platform=new PlatformClient(null,"http://localhost:8082",connection) {
    @Override public boolean hasActiveAuthorization() {
      if(outage) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
      return active;

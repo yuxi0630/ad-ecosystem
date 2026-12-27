@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useSearchParams } from "react-router-dom";
 import { listMembers } from "../../api/member.js";
 import { labels } from "../../constants.js";
 import Badge from "../../components/Badge.jsx";
 export default function MemberList() {
+  const [params] = useSearchParams();
+  const initialReview = params.get('state') || '';
   const [page,setPage]=useState(1);
   const [rows, setRows] = useState(null),
-    [filter, setFilter] = useState({ name: "", type: "", state: "" }),
+    [filter, setFilter] = useState({ name: "", type: "", state: initialReview }),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function load(f) {
@@ -22,7 +24,7 @@ export default function MemberList() {
   }
   useEffect(() => {
     let active = true;
-    listMembers()
+    listMembers({ state: initialReview })
       .then((r) => {
         if (active) setRows(r);
       })
@@ -32,7 +34,7 @@ export default function MemberList() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialReview]);
   return (
     <>
       <h1>会员管理</h1>

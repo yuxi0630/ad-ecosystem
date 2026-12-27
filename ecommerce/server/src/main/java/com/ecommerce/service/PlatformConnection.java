@@ -13,6 +13,14 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class PlatformConnection extends SiteConnection {
     private final String merchant;
+    private org.springframework.jdbc.core.JdbcTemplate notifications;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setNotifications(org.springframework.jdbc.core.JdbcTemplate notifications) { this.notifications = notifications; }
+
+    @Override protected void credentialChanged() {
+        if (notifications != null) notifications.execute("NOTIFY ecommerce_catalog_changed");
+    }
 
     public PlatformConnection(ObjectMapper mapper,
                               @Value("${SITE_PUBLIC_URL:http://localhost:3001}") URI site,
@@ -21,7 +29,7 @@ public class PlatformConnection extends SiteConnection {
                               @Value("${ECOMMERCE_LINKED_MERCHANT:ecommerce}") String merchant,
                               @Value("${spring.datasource.url}") String databaseUrl) {
         super(mapper, site, platformPublic, platformApi, "ecommerce", merchant, databaseUrl,
-            "/api/merchant/ad-platform/callback", "/merchant");
+            "/api/merchant/ad-platform/callback", "/sync-products");
         this.merchant = merchant;
     }
 

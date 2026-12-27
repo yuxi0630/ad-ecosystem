@@ -1,0 +1,6 @@
+.modal .slot-editor { gap: 18px; }
+.slot-editor-wide { grid-column: 1 / -1; }
+.slot-position-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; background: #f5f7fb; border: 1px solid var(--border); }
+.slot-position-specs dt { font-size: 12px; margin-bottom: 5px; }
+.slot-position-specs dd { font-weight: 600; }
+.slot-editor-actions { justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--border); }

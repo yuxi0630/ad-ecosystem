@@ -1,0 +1,21 @@
+.social-layout .media-ad-placement--feed { margin: 12px 0; }
+.social-layout .media-ad-placement--feed .media-ad-content {
+  width: 100%;
+  margin-inline: 0;
+  grid-template-columns: 112px minmax(0, 1fr);
+  border-color: var(--line);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  color: var(--ink);
+}
+.social-layout .media-ad-placement--feed .media-ad-content img { height: 112px; }
+.social-layout .media-ad-placement--feed .media-ad-content > div { padding: 9px 16px; }
+.social-layout .media-ad-placement--feed .media-ad-content h3 { margin: 3px 0; -webkit-line-clamp: 1; }
+.social-layout .media-ad-placement--feed .media-ad-content p { margin-bottom: 5px; -webkit-line-clamp: 1; }
+.social-layout .media-ad-placement--feed .media-ad-content :is(small, span) { color: var(--muted); }
+
+@media (max-width: 520px) {
+  .social-layout .media-ad-placement--feed .media-ad-content { grid-template-columns: 88px minmax(0, 1fr); }
+  .social-layout .media-ad-placement--feed .media-ad-content img { height: 104px; }
+  .social-layout .media-ad-placement--feed .media-ad-content > div { padding: 8px 12px; }
+}

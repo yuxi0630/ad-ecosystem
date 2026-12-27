@@ -1,0 +1,60 @@
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding-block: 10px;
+  margin-bottom: 16px;
+  background: var(--surface);
+}
+.dashboard-metric { position: relative; min-width: 0; padding: 8px 15px 8px 65px; }
+.dashboard-metric + .dashboard-metric { border-left: 1px solid var(--border); }
+.dashboard-metric dt { font-weight: 500; }
+.metric-value {
+  display: block;
+  color: #182944;
+  margin-top: 3px;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.metric-icon {
+  position: absolute;
+  left: 17px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.metric-icon.blue { background: #e6eefc; color: #2858a9; }
+.metric-icon.amber { background: #fff1d9; color: #845605; }
+.metric-icon.green { background: #e3f2ea; color: #26654d; }
+.dashboard-overview { padding: 0; }
+.overview-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+.overview-header h2 { margin: 0; }
+.overview-header a { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 13px; }
+.admin-review-heading { margin: 8px 0 14px; }
+.admin-review-heading h2 { margin-bottom: 4px; }
+.admin-review-heading p { font-size: 13px; }
+.admin-review-table { table-layout: fixed; min-width: 560px; }
+.admin-review-table th:first-child { width: 30%; }
+.admin-review-table th:nth-child(2) { width: 28%; }
+.admin-review-table th:nth-child(3) { width: 20%; }
+.admin-review-table th:last-child { width: 22%; }
+.admin-review-table--members th:nth-child(2), .admin-review-table--members th:nth-child(3) { width: 24%; }
+.admin-review-table td { overflow-wrap: anywhere; }
+.admin-review-table :is(th, td):nth-last-child(-n+2), .admin-review-table--members :is(th, td):nth-child(2) { text-align: center; }
+.overview-table { min-width: 420px; }
+.overview-table th:first-child { width: 40%; }
+.overview-table th:nth-child(2), .overview-table th:last-child { width: 30%; }
+.overview-table :is(th, td):not(:first-child) { text-align: center; }
+
+@media (max-width: 520px) {
+  .dashboard-metric { padding: 2px 8px 4px; }
+  .dashboard-metric dt { font-size: 12px; }
+  .metric-icon { position: static; transform: none; width: 25px; height: 25px; margin-bottom: 5px; }
+  .metric-icon svg { width: 15px; height: 15px; }
+  .metric-value { font-size: 23px; }
+}

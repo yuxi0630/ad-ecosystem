@@ -29,6 +29,16 @@ public class PublisherRegistrationService {
     private final ObjectMapper mapper;
     private final Map<String, URI> sites;
     private final String shopOrigin;
+    private CredentialIssuer issuer;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setIssuer(CredentialIssuer issuer) { this.issuer = issuer; }
+
+    public URI siteApi(String origin) {
+        var api = sites.get(origin);
+        if (api == null) throw reject("该网站的授权接入已停用");
+        return api;
+    }
 
     public PublisherRegistrationService(JdbcTemplate db, AccountDao accounts, MemberDao members, PasswordEncoder encoder,
             ObjectMapper mapper,
@@ -92,8 +102,8 @@ public class PublisherRegistrationService {
             members.createMember(account,pending.role(),new com.adplatform.dto.Requests.Application(pending.name(),pending.url()));
             long member=members.own(account).id();
             db.update("INSERT INTO publisher_site_owners(origin,member_id) VALUES (?,?)",pending.origin(),member);
-            db.update("INSERT INTO publisher_registration_consents(request_id,member_id,origin,token_hash) VALUES (?,?,?,?)",
-                request,member,pending.origin(),encoder.encode(grant.path("connectionToken").asText()));
+            db.update("INSERT INTO publisher_registration_consents(request_id,member_id,origin,token_hash,token_ciphertext) VALUES (?,?,?,?,?)",
+                request,member,pending.origin(),encoder.encode(grant.path("connectionToken").asText()),issuer.encrypt(grant.path("connectionToken").asText()));
         }
         db.update("UPDATE publisher_registration_requests SET status=?,password_hash=NULL WHERE id=?",approved?"COMPLETED":"DENIED",request);
         return Map.of("authorized",approved);

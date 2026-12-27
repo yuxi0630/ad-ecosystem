@@ -1,9 +1,9 @@
-import { toSnakeCase, formatDateTime } from "../../utils.js";
+import { businessDateTime } from "../../utils.js";
 import { labels } from "../../constants.js";
-import { websiteFields } from "./fields.js";
 import { useMember } from "../../hooks/useMember.js";
 import Badge from "../../components/Badge.jsx";
 import ApplicationFields from "./ApplicationFields.jsx";
+import { DetailFields } from "../../components/DetailFields.jsx";
 
 export default function MemberView({ admin = false, id }) {
   const {
@@ -37,38 +37,14 @@ export default function MemberView({ admin = false, id }) {
           ? "媒体网站信息"
           : "会员与网站信息"}
       </h2>
-      <dl>
-        <div className="dl-row">
-          <dt>会员类型</dt>
-          <dd>{labels[member.member_type]}</dd>
-        </div>
-        {websiteFields.filter(([key]) => !admin || key !== "websiteName").map(([key, label]) => (
-          <div className="dl-row" key={key}>
-            <dt>{label}</dt>
-            <dd>{member[toSnakeCase(key)]}</dd>
-          </div>
-        ))}
-        <div className="dl-row">
-          <dt>审核状态</dt>
-          <dd><Badge value={member.review_status} plain /></dd>
-        </div>
-        <div className="dl-row">
-          <dt>会员状态</dt>
-          <dd><Badge value={member.status} plain /></dd>
-        </div>
-        {(!admin || member.reviewed_at) && (
-          <div className="dl-row">
-            <dt>审核时间</dt>
-            <dd>{formatDateTime(member.reviewed_at)}</dd>
-          </div>
-        )}
-        {(!admin || member.rejection_reason) && (
-          <div className="dl-row">
-            <dt>驳回原因</dt>
-            <dd>{member.rejection_reason || "—"}</dd>
-          </div>
-        )}
-      </dl>
+      <DetailFields fields={[
+        ['会员名称', member.member_name], ['会员类型', labels[member.member_type]],
+        ['网站名称', member.website_name], ['所属账号', member.account?.username],
+        ['网站地址', member.website_url, true],
+        ['审核状态', <Badge value={member.review_status} plain />], ['会员状态', <Badge value={member.status} plain />],
+        ['申请时间', businessDateTime(member.created_at)], ['审核时间', member.reviewed_at ? businessDateTime(member.reviewed_at) : '尚未审核'],
+        ...(member.rejection_reason ? [['驳回原因', member.rejection_reason, true]] : []),
+      ]} />
       {admin && (
         <div className="actions member-status-actions">
           <button
@@ -95,12 +71,7 @@ export default function MemberView({ admin = false, id }) {
     <section className="card">
       <h2>网站接口凭证</h2>
       {member.credential ? (
-        <dl>
-          <dt>凭证状态</dt>
-          <dd>
-            <Badge value={member.credential.status} plain />
-          </dd>
-        </dl>
+        <DetailFields single fields={[[ '凭证状态', <Badge value={member.credential.status} plain /> ]]} />
       ) : (
         <p className="muted">尚未分配接口凭证。</p>
       )}
@@ -158,22 +129,17 @@ export default function MemberView({ admin = false, id }) {
     <section className="card">
       <h2>审核记录</h2>
       {member.reviews.length ? (
-        member.reviews.map((r) => (
-          <div className="member-review-entry" key={r.id}>
-            <div><Badge value={r.result} plain /></div>
-            <div>
-              {r.reviewer_name} · {formatDateTime(r.created_at)}
-              {r.reason && <p className="muted">{r.reason}</p>}
-            </div>
-          </div>
-        ))
+        member.reviews.map(r => <div className="member-review-entry" key={r.id}>
+          <div><Badge value={r.result} plain /></div>
+          <div>{r.reviewer_name || '—'} · {businessDateTime(r.created_at)}{r.reason && <p className="muted">{r.reason}</p>}</div>
+        </div>)
       ) : (
         <p className="muted">暂无审核记录。</p>
       )}
     </section>
   );
   return (
-    <>
+    <div className="member-detail-sections">
       <div className="page-heading">
         <h1>{member.website_name}</h1>
       </div>
@@ -214,6 +180,6 @@ export default function MemberView({ admin = false, id }) {
           {reviewHistory}
         </>
       )}
-    </>
+    </div>
   );
 }

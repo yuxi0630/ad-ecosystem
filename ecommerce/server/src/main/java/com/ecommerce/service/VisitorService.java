@@ -23,11 +23,40 @@ public class VisitorService {
         this.publicPlatform = publicPlatform;
     }
 
-    public VisitorDao.Choice preference(UUID id) { return dao.get(id); }
+    public VisitorDao.Choice preference(UUID id) {
+        var choice = dao.get(id);
+        if (choice.allowed() && choice.synced()) {
+            try {
+                var status = platform.call("POST", "/api/site/identity/status", Map.of("visitorId", id));
+                if (!status.path("synced").asBoolean()) dao.invalidateSync(id);
+            } catch (ResponseStatusException exception) {
+                LOG.debug("visitor identity status temporarily unavailable");
+            }
+        }
+        return dao.get(id);
+    }
+
+    public boolean connectionReady() { return platform.configured(); }
+
+    public void ensureVisitor(UUID id) { dao.ensureVisitor(id); }
+
+    public UUID consented(UUID id) { return dao.get(id).allowed() ? id : null; }
+    public long version(UUID id) { return dao.get(id).version(); }
+
+    public void choose(UUID id, String choice, UUID account) {
+        var previous = dao.get(id);
+        if (previous.pending()) publish(new VisitorDao.Update(id, previous.consent(), previous.version(), previous.account()));
+        if (!dao.choose(id, choice, account)) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                "撤回通知正在同步，请稍后再开启个性化广告");
+        }
+        var saved = dao.get(id);
+        publish(new VisitorDao.Update(id, saved.consent(), saved.version(), saved.account()));
+    }
 
     public UUID personalized(UUID id) {
         var choice = dao.get(id);
-        return choice.synced() && "granted".equals(choice.consent()) ? id : null;
+        return choice.synced() && choice.allowed() ? id : null;
     }
 
     public String start(UUID id, String path) {
@@ -57,24 +86,27 @@ public class VisitorService {
         return URI.create(target);
     }
 
-    @Scheduled(fixedDelay = 10000)
-    public void flushRevocations() {
-        for (var id : dao.revocations()) {
-            MDC.put("traceId", UUID.randomUUID().toString());
-            try {
-                if (!revoke(id)) break;
-            } finally { MDC.remove("traceId"); }
+    @Scheduled(fixedDelay = 5000)
+    public void flushConsentUpdates() {
+        if (!platform.configured()) return;
+        for (var update : dao.pending()) {
+            if (!publish(update)) break;
         }
     }
 
-    private boolean revoke(UUID id) {
+    private boolean publish(VisitorDao.Update update) {
+        if (!platform.configured()) return false;
         try {
-            platform.call("POST", "/api/site/identity/revoke", Map.of("visitorId", id));
-            dao.revoked(id);
-            LOG.info("visitor consent result=withdrawn");
+            var body = new HashMap<String,Object>();
+            body.put("visitorId", update.visitor());
+            body.put("choice", update.choice());
+            body.put("version", update.version());
+            if (update.account() != null) body.put("accountSubject", update.account());
+            platform.call("POST", "/api/site/identity/consent", body);
+            dao.reported(update.visitor(), update.version());
             return true;
-        } catch (ResponseStatusException e) {
-            LOG.warn("visitor revocation status=deferred");
+        } catch (ResponseStatusException exception) {
+            LOG.warn("visitor consent update deferred status={} reason={}", exception.getStatusCode().value(), exception.getReason());
             return false;
         }
     }

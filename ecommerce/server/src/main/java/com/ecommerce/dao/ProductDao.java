@@ -103,15 +103,15 @@ public class ProductDao {
             tags.stream().map(tag -> new Object[]{id, tag}).toList());
     }
 
-    public List<Product> pendingSync(String merchant) {
+    public List<Product> pendingSync(String merchant, String target) {
         return db.query(SELECT + """
-            WHERE u.username=? AND (p.synced_version IS NULL OR p.synced_version < p.updated_at)
+            WHERE u.username=? AND (p.synced_version IS NULL OR p.synced_version < p.updated_at OR p.catalog_sync_revision < 1 OR p.synced_target IS DISTINCT FROM ?)
             ORDER BY p.updated_at,p.id LIMIT 20
-            """, ROW, merchant);
+            """, ROW, merchant, target);
     }
 
-    public void synced(long id, java.time.OffsetDateTime version) {
-        db.update("UPDATE products SET synced_version=? WHERE id=? AND updated_at=?", version, id, version);
+    public void synced(long id, java.time.OffsetDateTime version, String target) {
+        db.update("UPDATE products SET synced_version=?,catalog_sync_revision=1,synced_target=? WHERE id=? AND updated_at=?", version, target, id, version);
     }
 
     public List<String> categories() {

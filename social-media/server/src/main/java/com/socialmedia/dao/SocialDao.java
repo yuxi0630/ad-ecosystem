@@ -9,11 +9,12 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class SocialDao {
-    public record PendingContact(UUID subject, String channel, String recipient) {}
+    public record PendingContact(UUID subject, String channel, String recipient, boolean allowed, long version) {}
+    public record AdAuthorization(boolean allowed, long version, boolean pending) {}
     private static final RowMapper<PendingContact> CONTACT = (rs, row) ->
-        new PendingContact(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3));
+        new PendingContact(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getLong(5));
     private static final String PENDING_CONTACTS = """
-        SELECT ad_subject,registration_channel,registration_recipient FROM users
+        SELECT ad_subject,registration_channel,registration_recipient,advertising_allowed,advertising_version FROM users
         WHERE login_enabled AND registration_recipient IS NOT NULL AND NOT registration_contact_published
         """;
     private static final String SELECT_POST = """
@@ -39,6 +40,10 @@ public class SocialDao {
             tags.free();
         }
     };
+    public boolean changePassword(long id, String oldHash, String newHash) {
+        return db.update("UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND login_enabled", newHash, id, oldHash) == 1;
+    }
+
     private final JdbcTemplate db;
     public SocialDao(JdbcTemplate db) { this.db = db; }
 
@@ -57,8 +62,25 @@ public class SocialDao {
             .stream().findFirst().orElse(null);
     }
 
-    public void markContactPublished(UUID subject) {
-        db.update("UPDATE users SET registration_contact_published=true WHERE ad_subject=?", subject);
+    public void markContactPublished(UUID subject, long version) {
+        db.update("UPDATE users SET registration_contact_published=true WHERE ad_subject=? AND advertising_version=?", subject, version);
+    }
+
+    public AdAuthorization advertisingAuthorization(String username) {
+        if (username == null) return new AdAuthorization(false,0,false);
+        return db.query("""
+            SELECT advertising_allowed,advertising_version,NOT registration_contact_published FROM users
+            WHERE username=? AND login_enabled
+            """,(rs,row)->new AdAuthorization(rs.getBoolean(1),rs.getLong(2),rs.getBoolean(3)),username)
+            .stream().findFirst().orElse(new AdAuthorization(false,0,false));
+    }
+
+    public boolean accountAuthorized(UUID subject, long version) {
+        if (subject == null || version <= 0) return false;
+        return Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM users WHERE ad_subject=? AND advertising_allowed AND login_enabled
+                AND advertising_version=? AND registration_contact_published)
+            """,Boolean.class,subject,version));
     }
 
     public UUID advertisingSubject(String username) {

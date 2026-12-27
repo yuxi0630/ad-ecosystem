@@ -7,14 +7,13 @@ import java.time.OffsetDateTime;
 import java.util.*;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class CatalogSyncService {
     public record Snapshot(long productId, String category, List<String> tags, String targetUrl,
-                           boolean promotable, OffsetDateTime version) {}
+                           boolean promotable, OffsetDateTime version, String name, String description, String imageUrl) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(CatalogSyncService.class);
     private final ProductDao products;
@@ -31,30 +30,35 @@ public class CatalogSyncService {
         this.linkedMerchant = linkedMerchant;
     }
 
-    public boolean isLinked(String username) { return !linkedMerchant.isBlank() && linkedMerchant.equals(username); }
-
     public String publicImage(String image) { return publicUrl.resolve(image).toString(); }
 
     public Snapshot snapshot(Product product) {
         return new Snapshot(product.id(), product.category(), product.tags(),
-            publicUrl.resolve("/products/" + product.id()).toString(), product.status().equals("ON_SHELF"), product.version());
+            publicUrl.resolve("/products/" + product.id()).toString(), product.status().equals("ON_SHELF"), product.version(),
+            product.name(), product.description(), publicImage(product.imageUrl()));
     }
 
-    @Scheduled(fixedDelayString = "${ECOMMERCE_CATALOG_SYNC_DELAY:5000}")
-    public void flush() {
-        if (linkedMerchant.isBlank()) return;
-        for (var product : products.pendingSync(linkedMerchant)) {
+    public enum Result { DONE, MORE, WAITING, RETRY }
+
+    public Result flush() {
+        if (linkedMerchant.isBlank()) return Result.DONE;
+        PlatformConnection.Credential credential;
+        try { credential = platform.catalogCredential(); }
+        catch (ResponseStatusException exception) { return Result.WAITING; }
+        var pending = products.pendingSync(linkedMerchant, credential.apiKey());
+        for (var product : pending) {
             MDC.put("traceId", UUID.randomUUID().toString());
             try {
-                platform.call("PUT", "/api/site/products", snapshot(product));
-                products.synced(product.id(), product.version());
+                platform.call("PUT", "/api/site/products", snapshot(product), credential);
+                products.synced(product.id(), product.version(), credential.apiKey());
             } catch (ResponseStatusException e) {
                 LOG.warn("catalog sync deferred product={} status={}", product.id(), e.getStatusCode().value());
-                break;
+                return Result.RETRY;
             } finally {
                 MDC.remove("traceId");
             }
         }
+        return pending.size() == 20 ? Result.MORE : Result.DONE;
     }
 }
 

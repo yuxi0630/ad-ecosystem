@@ -1,6 +1,10 @@
 import OperationLogs from "../features/campaigns/OperationLogs.jsx";
-import BusinessPage from "../features/campaigns/BusinessPage.jsx";
+import SlotsPage from "../features/slots/SlotsPage.jsx";
+import InterestsPage from "../features/interests/InterestsPage.jsx";
+import ReportsPage from "../features/reporting/ReportsPage.jsx";
+import SettlementsPage from "../features/reporting/SettlementsPage.jsx";
 import AdsPage from "../features/campaigns/AdsPage.jsx";
+import ProductsPage from "../features/campaigns/ProductsPage.jsx";
 import { Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth.js";
 import { roleHome } from "../constants.js";
@@ -49,28 +53,29 @@ export default function AppRoutes() {
           <Route path="members" element={<MemberList />} />
           <Route path="members/:id" element={<MemberPage admin />} />
           <Route path="ads" element={<AdsPage />} />
-<Route path="slots" element={<BusinessPage key="slots" kind="slots" />} />
-<Route path="interests" element={<BusinessPage key="interests" kind="interests" />} />
-<Route path="reports" element={<BusinessPage key="reports" kind="reports" />} />
-<Route path="settlements" element={<BusinessPage key="settlements" kind="settlements" />} />
+<Route path="slots" element={<SlotsPage />} />
+<Route path="interests" element={<InterestsPage />} />
+<Route path="reports" element={<ReportsPage />} />
+<Route path="settlements" element={<SettlementsPage />} />
 <Route path="logs" element={<OperationLogs />} /><Route path="*" element={<NotFound />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={["ADVERTISER"]} />}>
         <Route path="/advertiser" element={<ConsoleLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="products" element={<ProductsPage />} />
           <Route path="ads" element={<AdsPage />} />
-<Route path="reports" element={<BusinessPage key="reports" kind="reports" />} />
-<Route path="settlements" element={<BusinessPage key="settlements" kind="settlements" />} /><Route path="*" element={<NotFound />} />
+<Route path="reports" element={<ReportsPage />} />
+<Route path="settlements" element={<SettlementsPage />} /><Route path="*" element={<NotFound />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={["PUBLISHER"]} />}>
         <Route path="/publisher" element={<ConsoleLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="website" element={<MemberPage />} />
-          <Route path="slots" element={<BusinessPage key="slots" kind="slots" />} />
-<Route path="reports" element={<BusinessPage key="reports" kind="reports" />} />
-<Route path="settlements" element={<BusinessPage key="settlements" kind="settlements" />} /><Route path="*" element={<NotFound />} />
+          <Route path="slots" element={<SlotsPage />} />
+<Route path="reports" element={<ReportsPage />} />
+<Route path="settlements" element={<SettlementsPage />} /><Route path="*" element={<NotFound />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={["ADVERTISER", "PUBLISHER"]} />}>

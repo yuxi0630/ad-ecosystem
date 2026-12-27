@@ -22,26 +22,31 @@ public class PlatformClient {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private final ObjectMapper mapper;
     private final String base;
-    private final String apiKey;
-    private final String secret;
     private final PlatformConnection connection;
 
     public PlatformClient(ObjectMapper mapper, @Value("${PLATFORM_API_URL:http://127.0.0.1:8082}") String base,
-                          @Value("${SITE_API_KEY:}") String apiKey, @Value("${SITE_API_SECRET:}") String secret,
                           PlatformConnection connection) {
         this.mapper = mapper;
         this.base = base.replaceAll("/+$", "");
-        this.apiKey = apiKey;
-        this.secret = secret;
         this.connection = connection;
     }
 
+    public boolean configured() {
+        return connection.credential() != null;
+    }
+
     public JsonNode call(String method, String path, Object payload) {
+        return call(method, path, payload, catalogCredential());
+    }
+
+    PlatformConnection.Credential catalogCredential() {
         var authorized = connection.credential();
-        String requestKey = authorized == null ? apiKey : authorized.apiKey();
-        String requestSecret = authorized == null ? secret : authorized.secret();
-        if (requestKey.isBlank() || requestSecret.isBlank()) throw unavailable("请先在商城后台连接广告平台");
-        return call(method, path, payload, requestKey, requestSecret);
+        if (authorized == null) throw unavailable("请先通过授权并连接接入广告平台");
+        return authorized;
+    }
+
+    JsonNode call(String method, String path, Object payload, PlatformConnection.Credential authorized) {
+        return call(method, path, payload, authorized.apiKey(), authorized.secret());
     }
 
     public boolean hasActiveAuthorization() {
@@ -78,6 +83,9 @@ public class PlatformClient {
             LOG.info("platform request method={} route={} status={}", method, path, response.statusCode());
             if (CONNECTION_STATUS.equals(path) && (response.statusCode() == 401 || response.statusCode() == 403)) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "商城需要重新授权");
+            }
+            if (response.statusCode() == 401 || response.statusCode() == 403) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "站点接入凭证无效或已停用，请重新连接广告平台");
             }
             if (response.statusCode() == 404) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "平台业务记录不存在");
             if (response.statusCode() == 400 || response.statusCode() == 409) {

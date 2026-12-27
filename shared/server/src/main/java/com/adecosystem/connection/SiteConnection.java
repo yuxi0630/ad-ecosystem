@@ -135,6 +135,7 @@ public class SiteConnection {
                 values.store(output, null);
             }
             Files.move(temporary, credentialFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            credentialChanged();
         } finally {
             Files.deleteIfExists(temporary);
         }
@@ -144,7 +145,10 @@ public class SiteConnection {
         if (!valid(key,secret)) throw new IllegalArgumentException("Invalid credential");
         var current=credential();
         if(current==null || !current.apiKey().equals(key) || !current.secret().equals(secret)) save(key,secret);
+        else credentialChanged();
     }
+
+    protected void credentialChanged() {}
 
     private String callback() { return site.resolve(callbackPath).toString(); }
     public URI siteUrl() { return site; }

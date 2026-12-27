@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import CookieConsent from '../../../shared/ui/CookieConsent.jsx';
 import { BrowserRouter, Routes, Route, Link, useParams, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Profile from './features/profile/Profile.jsx';
 import { useActivity } from './hooks/useActivity.js';
@@ -57,13 +57,10 @@ function Site({ auth }) {
     <Route path="/login" element={<AuthPage key="login" auth={auth} />} />
     <Route path="/register" element={<AuthPage key="register" auth={auth} register />} />
     <Route path="*" element={<section className="empty">页面不存在，<Link to="/">返回首页</Link></section>} />
-  </Routes></main></>;
+  </Routes></main><CookieConsent advertising={advertising} accountKey={auth.user?.id ?? 'guest'} /></>;
 }
 
 export default function App() {
-  useEffect(() => {
-    if (!['/ad-platform', '/publisher-authorization'].includes(window.location.pathname)) advertising.initializePersonalization();
-  }, []);
   const auth = useAuth();
   return <BrowserRouter><Routes>
     <Route path="/ad-platform" element={<MediaAdConnection request={request} />} />

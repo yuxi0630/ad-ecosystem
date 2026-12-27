@@ -14,23 +14,28 @@ import tools.jackson.databind.JsonNode;
 public class MediaAdService {
     private static final Logger LOG = LoggerFactory.getLogger(MediaAdService.class);
     private final PlatformClient platform;
+    private final AdEventService events;
     private final AdReceiptDao dao;
     private final VisitorService visitors;
     private final ReaderDao users;
 
-    public MediaAdService(PlatformClient platform, VisitorService visitors, AdReceiptDao dao, ReaderDao users) {
+    public MediaAdService(PlatformClient platform, VisitorService visitors, AdReceiptDao dao, AdEventService events, ReaderDao users) {
         this.platform = platform;
+        this.events = events;
         this.dao = dao;
         this.visitors = visitors;
         this.users = users;
     }
 
-    public JsonNode configuration() {
+    public Object configuration() {
+        if (!platform.configured()) return Map.of("positions", List.of());
         return platform.call("POST", "/api/site/ad-config", Map.of());
     }
 
     public JsonNode request(UUID viewer, UUID cookie, String username, UUID siteCode, String slot, String context, List<Long> excludeAdIds) {
-        var account = username == null ? null : users.advertisingSubject(username);
+        if (!platform.configured()) return null;
+        var authorization = users.advertisingAuthorization(username);
+        var account = authorization.allowed() && !authorization.pending() ? users.advertisingSubject(username) : null;
         if (slot.length() > 16 || !Set.of("banner", "sidebar", "feed", "article-comments").contains(slot) || context.length() > 60) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "广告位参数无效");
         if (excludeAdIds != null && (excludeAdIds.size() > 50 || excludeAdIds.stream().anyMatch(id -> id == null || id <= 0)))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "广告去重参数无效");
@@ -39,11 +44,12 @@ public class MediaAdService {
         body.put("positionCode", slot);
         body.put("siteCode", siteCode);
         body.put("contextCategory", context);
-        var visitor = visitors.personalized(cookie);
+        var visitor = visitors.consented(cookie);
         if (visitor != null) {
             body.put("visitorId", visitor);
-            if (account != null) body.put("accountSubject", account);
+
         }
+        if (account != null) body.put("accountSubject", account);
         try {
             var result = platform.call("POST", "/api/site/ads/request", body);
             if (result != null && !result.isNull()) {
@@ -59,10 +65,7 @@ public class MediaAdService {
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3600000)
     public void expireReceipts() { dao.expire(); }
 
-    public JsonNode forward(UUID viewer, String kind, UUID eventId, UUID deliveryId, OffsetDateTime timestamp) {
-        if (!dao.owns(deliveryId, viewer)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "广告分发记录不存在");
-        return platform.call("POST", "/api/site/events/" + kind,
-            Map.of("eventId", eventId, "deliveryId", deliveryId, "timestamp", timestamp));
+    public Object forward(UUID viewer, String kind, UUID eventId, UUID deliveryId, OffsetDateTime timestamp) {
+        return events.accept(viewer, kind, eventId, deliveryId, timestamp);
     }
 }
-

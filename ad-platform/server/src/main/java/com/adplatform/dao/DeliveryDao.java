@@ -12,7 +12,12 @@ public class DeliveryDao {
     private final JdbcTemplate db;
     private static final RowMapper<AdSlot> SLOT = (rs, row) -> new AdSlot(rs.getLong("id"),
         rs.getObject("site_id", UUID.class), rs.getString("code"), rs.getString("title"), rs.getString("format"),
-        rs.getString("size"), rs.getString("status"));
+        rs.getString("size"), rs.getString("status"), rs.getString("website_name"), rs.getString("website_url"), rs.getString("publisher_username"));
+    private static final String SLOT_SELECT = """
+        SELECT s.*,m.website_name,m.website_url,a.username AS publisher_username FROM ad_slots s
+        JOIN site_credentials c ON c.site_id=s.site_id JOIN members m ON m.id=c.member_id
+        JOIN accounts a ON a.id=m.account_id
+        """;
     public record Candidate(long id, UUID siteId, long productId, String title, String description, String imageUrl,
                             String targetUrl, String category, Set<String> tags, String billingType, BigDecimal unitPrice,
                             long impressions, long clicks) {}
@@ -36,8 +41,8 @@ public class DeliveryDao {
     }
 
     public List<AdSlot> slots(UUID site) {
-        if (site == null) return db.query("SELECT * FROM ad_slots WHERE deleted_at IS NULL ORDER BY id DESC", SLOT);
-        return db.query("SELECT * FROM ad_slots WHERE site_id=? AND deleted_at IS NULL ORDER BY id DESC", SLOT, site);
+        if (site == null) return db.query(SLOT_SELECT + " WHERE s.deleted_at IS NULL ORDER BY s.id DESC", SLOT);
+        return db.query(SLOT_SELECT + " WHERE s.site_id=? AND s.deleted_at IS NULL ORDER BY s.id DESC", SLOT, site);
     }
 
     public String publisherWebsite(UUID site) {
@@ -46,12 +51,12 @@ public class DeliveryDao {
     }
 
     public AdSlot slot(UUID site, String code) {
-        return db.query("SELECT * FROM ad_slots WHERE site_id=? AND code=? AND status='ACTIVE' AND deleted_at IS NULL", SLOT, site, code)
+        return db.query(SLOT_SELECT + " WHERE s.site_id=? AND s.code=? AND s.status='ACTIVE' AND s.deleted_at IS NULL", SLOT, site, code)
             .stream().findFirst().orElse(null);
     }
 
     public AdSlot slot(long id) {
-        return db.query("SELECT * FROM ad_slots WHERE id=? AND deleted_at IS NULL", SLOT, id).stream().findFirst().orElse(null);
+        return db.query(SLOT_SELECT + " WHERE s.id=? AND s.deleted_at IS NULL", SLOT, id).stream().findFirst().orElse(null);
     }
 
     public long insertSlot(UUID site, String code, String title, String format, String size, String status) {

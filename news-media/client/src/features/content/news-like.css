@@ -1,0 +1,4 @@
+.news-like-actions { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px 0; }
+.news-like-actions button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; background: transparent; color: #908087; font-size: 14px; }
+.news-like-actions button[aria-pressed=true] { color: #b32129; }
+.news-like-actions [role=alert] { font-size: 12px; }

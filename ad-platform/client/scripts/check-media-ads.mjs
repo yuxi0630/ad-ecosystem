@@ -91,7 +91,7 @@ assert.match(detailView, /<AdCard slot="article-comments"[^>]+\/>\s*<Comments/);
 // Render the real component against delivery outcomes; replace only the network hook.
 const componentSource = await readFile(new URL('../../../shared/ui/MediaAdCard.jsx', import.meta.url), 'utf8');
 const prepared = componentSource
-  .replace("import { useState } from 'react';", "import React, { useState } from '" + import.meta.resolve('react') + "';")
+  .replace("import { useEffect, useRef, useState } from 'react';", "import React, { useEffect, useRef, useState } from '" + import.meta.resolve('react') + "';")
   .replace("import { useAd } from './useAd.js';", 'function useAd() { return { data: globalThis.__testAd, ref: null }; }')
   .replace("import './media-ad-card.css';", '');
 const transformed = transformSync('MediaAdCard.jsx', prepared, { jsx: { runtime: 'classic' } });

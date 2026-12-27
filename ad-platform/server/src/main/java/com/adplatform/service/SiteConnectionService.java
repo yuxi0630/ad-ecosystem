@@ -40,6 +40,25 @@ public class SiteConnectionService {
         return Map.of("websiteName", member.websiteName(), "websiteUrl", member.websiteUrl());
     }
 
+    public Map<String, String> productConnection(String username) {
+        var member = members.own(username);
+        if (!"ADVERTISER".equals(member.memberType()) || !"APPROVED".equals(member.reviewStatus())
+                || !"ACTIVE".equals(member.status())) throw reject("请先完成商家入驻审核并启用账号");
+        var states = db.query("""
+            SELECT c.status,
+              EXISTS(SELECT 1 FROM publisher_connections p WHERE p.member_id=m.id AND p.api_key=c.api_key) AS connected,
+              EXISTS(SELECT 1 FROM publisher_registration_consents r WHERE r.member_id=m.id AND r.origin=?) AS consent
+            FROM members m LEFT JOIN site_credentials c ON c.member_id=m.id WHERE m.id=?
+            """, (rs, row) -> {
+                String credential = rs.getString("status");
+                if (credential != null && !"ACTIVE".equals(credential)) return "CREDENTIAL_DISABLED";
+                if (rs.getBoolean("connected")) return "CONNECTED";
+                return rs.getBoolean("consent") ? "SYNCING" : "RECONNECT_REQUIRED";
+            }, PublisherOwnershipService.origin(member.websiteUrl()), member.id());
+        return Map.of("state", states.getFirst(), "authorizationUrl",
+            URI.create(member.websiteUrl()).resolve("/sync-products").toString());
+    }
+
     @Transactional
     public String authorize(String username, String callback, String state, String challenge) {
         var member = eligibleMember(username, callback);
@@ -79,12 +98,10 @@ public class SiteConnectionService {
         if (!URI.create(member.websiteUrl()).resolve(callbackPath).toString().equals(callback)) {
             throw reject("网站资料已变更，请重新发起连接");
         }
-        if ("PUBLISHER".equals(member.memberType())) {
-            db.update("""
-                INSERT INTO publisher_connections(member_id,api_key) VALUES (?,?)
-                ON CONFLICT(member_id) DO UPDATE SET api_key=excluded.api_key,connected_at=now()
-                """, member.id(), credential.getKey());
-        }
+        db.update("""
+            INSERT INTO publisher_connections(member_id,api_key) VALUES (?,?)
+            ON CONFLICT(member_id) DO UPDATE SET api_key=excluded.api_key,connected_at=now()
+            """, member.id(), credential.getKey());
         try {
             return Map.of("apiKey", credential.getKey(), "apiSecret",
                 new String(issuer.decrypt(credential.getValue()), StandardCharsets.UTF_8));

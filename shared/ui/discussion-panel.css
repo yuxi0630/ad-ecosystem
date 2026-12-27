@@ -1,0 +1,16 @@
+:is(.reader-comments, .comment-section).discussion-panel { padding: 20px 0; border: 0; border-radius: 0; background: transparent; }
+.discussion-panel :is(h2, h3) { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 18px; line-height: 1.4; }
+.discussion-panel .discussion-count { margin: 0; padding: 0; background: transparent; color: #77808b; font-size: 13px; font-weight: 400; }
+.discussion-panel .discussion-form { display: grid; gap: 8px; padding: 0; margin: 0 0 22px; border: 0; border-radius: 0; background: transparent; }
+.discussion-panel .discussion-form label { margin: 0; color: #727b86; font-size: 12px; }
+.discussion-panel .discussion-form textarea { display: block; box-sizing: border-box; width: 100%; min-height: 86px; margin: 0; padding: 11px 12px; border: 1px solid #dce1e6; border-radius: 5px; background: #fff; color: #354151; font: inherit; font-size: 14px; line-height: 1.6; resize: vertical; }
+.discussion-panel .discussion-form textarea:focus { border-color: #aab8c8; outline: 0; box-shadow: 0 0 0 2px #7f99b514; }
+.discussion-panel .discussion-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin: 2px 0 0; }
+.discussion-panel .discussion-actions small { font-size: 12px; color: #929aa5; }
+.discussion-panel .discussion-actions button { justify-self: end; min-height: 34px; padding: 7px 17px; border-radius: 5px; font-size: 13px; line-height: 1.4; font-weight: 500; }
+.discussion-panel .discussion-empty { margin: 0; padding: 22px 12px; text-align: center; color: #929aa5; font-size: 13px; }
+.discussion-panel .discussion-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.discussion-panel .discussion-meta strong { font-size: 13px; font-weight: 600; }
+.discussion-panel .discussion-meta time { margin: 0; color: #929aa5; font-size: 12px; }
+.discussion-panel .discussion-body { margin: 8px 0 0; font-size: 14px; line-height: 1.8; color: #46515e; }
+@media (max-width: 600px) { .discussion-panel { padding-block: 16px; } }

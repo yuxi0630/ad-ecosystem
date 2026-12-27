@@ -15,6 +15,11 @@ public class CredentialIssuer {
     private static final SecureRandom RANDOM = new SecureRandom();
     private final CredentialDao dao;
     private final PlatformCredentialKey encryptionKey;
+    private org.springframework.context.ApplicationEventPublisher events;
+    public record Issued(long memberId) {}
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
 
     public CredentialIssuer(CredentialDao dao, PlatformCredentialKey encryptionKey) {
         this.dao = dao;
@@ -27,6 +32,7 @@ public class CredentialIssuer {
         String apiKey = randomToken();
         String secret = randomToken();
         dao.credential(memberId, siteId, apiKey, encrypt(secret));
+        if (events != null) events.publishEvent(new Issued(memberId));
     }
 
     public byte[] decrypt(String ciphertext) throws GeneralSecurityException {
@@ -37,7 +43,7 @@ public class CredentialIssuer {
         return cipher.doFinal(base64.decode(parts[1]));
     }
 
-    private String encrypt(String secret) {
+    public String encrypt(String secret) {
         try {
             byte[] iv = new byte[12];
             RANDOM.nextBytes(iv);

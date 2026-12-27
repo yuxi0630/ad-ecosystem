@@ -21,6 +21,7 @@
 | 平台 | `GET /api/admin/operation-logs[/{id}]` | 审计筛选、分页和详情，页码从 1 开始 |
 | 平台 | `GET /api/admin/ads`，`POST /api/admin/ads/{id}/audit` | 广告列表及审核 |
 | 平台 | `GET/POST /api/ads`，`GET/PUT /api/ads/{id}` | 本会员广告及编辑 |
+| 平台 | `GET /api/advertiser/products`，`POST /api/advertiser/products/{id}/bind` | 审核通过的投放商查看所属站点商品；旧绑定接口兼容保留，创建广告无需调用 |
 | 平台 | `POST /api/ads/{id}/submit`，`PUT /api/ads/{id}/status` | 提交审核与投放启停 |
 | 平台 | `GET/POST /api/ad-slots`，`PUT /api/ad-slots/{id}` | 媒体广告位。以 banner、sidebar、feed 为本站 SDK 位置键 |
 | 平台 | `GET /api/admin/interests[/{id}]`，`POST /api/admin/interests/{id}/rebuild`，`DELETE /api/admin/interests/{id}` | 档案、历史、重算和清理 |
@@ -28,13 +29,19 @@
 | 电商 | `/api/{session,register,login,logout,profile}` | 消费者和商家账号 |
 | 电商 | `GET /api/products[/{id}]`，`GET /api/merchant/products` | 在售目录和商家自己的商品 |
 | 电商 | `POST /api/products`，`PUT/DELETE /api/products/{id}`，`PUT /api/products/{id}/status` | 商品维护 |
-| 电商 | `GET/POST /api/{categories,tags,submissions}` | 分类、标签和广告提交 |
+| 电商 | `GET/POST /api/{categories,tags}` | 分类和标签管理；旧 `/api/submissions` 及撤回接口返回 410 |
 | 媒体 | `GET /api/articles[/{id}]`，`GET /api/content-categories` | 内容与栏目 |
 | 媒体 | `GET /api/ad?slot=...&contextCategory=...`，`POST /api/events/{impression,click}` | 广告请求与上报 |
 | 图文 | `/api/auth/{session,register,login,logout}`，`POST /api/profile` | 图文账号与资料 |
 | 图文 | `POST /api/posts`，`GET/POST /api/comments`，`DELETE /api/comments/{id}`，`GET /api/reactions`，`PUT /api/reactions/{postId}` | 动态、评论与互动，图片最大 1 MiB |
 
-统计接受 `from`、`to`、`adId`、`mediaSiteId`、`slotId` 和 `daily`。按上海自然日统计服务器收件时间，CTR 以百分数返回。计费明细使用 `GET /api/statistics/charges`，支持相同的主体及日期过滤，返回最近 100 条。操作日志列表接受 `operatorId`、`module`、`action`、`result`、`startTime`、`endTime`、`traceId`、`page`、`size`（最大 100）。
+统计接受 `from`、`to`、`adId`、`advertiserId`、`mediaSiteId`、`slotId` 和 `daily`。按上海自然日统计服务器收件时间，CTR 以百分数返回。`GET /api/reporting/options` 提供当前身份可查询的广告、商家、媒体和广告位；无曝光广告可在报表中显示为零。管理员可筛选全局商家，投放商强制限定本人广告，媒体强制限定本站且只返回本站分成。
+
+财务页使用 `GET /api/billing/records` 查询逐笔记录，支持上述主体及日期过滤，以及 `result`、`page`、`pageSize`（默认 10，最大 50）。返回 `items`、筛选范围内的 `total`、`amount`、`chargedCount`、`skippedCount`，汇总不受当前页影响。投放商只得到自身扣费金额，媒体只得到本站收益，完整分成字段仅管理员可读。旧接口 `GET /api/statistics/charges` 仍保留最近 100 条的兼容行为。
+
+历史账单使用 `GET /api/settlements/history`，接受 `kind=ADVERTISER|PUBLISHER`、`from`、`to`、`memberId`、`page`、`pageSize`，返回分页账单及金额合计。`GET /api/settlements/{id}/records` 在后端校验账单归属后返回当日成功计费来源；其他投放商或媒体不能通过账单编号越权读取。账单状态 `SETTLED` 表示内部日结完成，不表示转账或提现。原 `GET /api/settlements` 列表保持兼容。
+
+操作日志列表接受 `operatorId`、`module`、`action`、`result`、`startTime`、`endTime`、`traceId`、`page`、`size`（最大 100）。
 
 ### 站点签名和同步
 
@@ -42,24 +49,25 @@
 
 商城和媒体站均由已审核、已启用的网站会员授权接入。广告平台验证登记的站点及回调地址，授权码仅能由具备原始校验值的网站后端使用一次。API Secret 只由站点后端兑换取得。
 
-- `PUT /api/site/products` 同步商品分类、标签、展示链接及是否可推广。平台只接受更新的商品版本，收到下架或删除状态后暂停投放。电商按商品版本持久化待同步状态，后台有超时和重试。
-- `POST /api/site/ads` 接收商城的推广商品快照及广告表单，按站点和商城请求 ID 去重，返回平台广告 ID。已登记站点和商品详情路径作为目标链接的校验依据。`GET /api/site/ads/{id}` 按签名站点隔离查询。
-- 三个参与站的 `/api/identity/consent` 提供真实授权状态和写入口。允许时本站服务端申请两分钟同步凭证，浏览器顶层访问平台 `/api/identity/sync`。平台固定回到该会员登记源站的 `/api/identity/callback`。本站校验本地访客、state 及有效期并由后端兑换一次性 code。撤回后本站立即停止传递身份，平台清理对应映射和兴趣数据，暂时失败时重试。
-- `POST /api/site/events/browse` 归入已授权平台访客。平台以已同步商品分类标签为准，按站点与事件 ID 去重。
-- `POST /api/site/ads/request` 由媒体代理，输入 slot、contextCategory 和可选 visitorId。事件 `POST /api/site/events/{impression,click}` 由媒体代理上报，校验分发归属。
+- `PUT /api/site/products` 同步商品名称、描述、图片、分类、标签、展示链接及是否可推广。版本较旧的更新被忽略；相同版本允许补齐新同步字段。收到下架或删除状态后暂停投放。电商按商品版本及同步协议修订号持久化待同步状态，后台有超时和重试。
+- 商家通过平台会话调用 `GET /api/advertiser/products` 查看自有站点目录，在「创建广告」选择自有上架商品并填写广告资料，以 `POST /api/ads` 确认送审时自动建立商品关联；关联、广告和审计在同一事务内提交，取消表单或资料校验失败不会写入关联，点击「确认」直接进入待审核，编辑确认后也重新送审，通过后启动投放。后端校验会员审核及启用状态、站点凭证、商品归属、绑定和上下架状态，绑定及创建成功记录事务审计。
+- 原 `POST /api/site/ads` 返回 410，商城不再创建、提交或撤回广告。已有广告及审核记录保留，签名站点仍可查询历史 `GET /api/site/ads/{id}`。
+- 三个参与站的 `GET/POST /api/identity/consent` 读取或保存可选 Cookie 选择 `granted|denied`，同时返回当前登录账号的 `accountAllowed`、`accountVersion` 和 `accountPending`。账号授权和 Cookie 选择独立：注册页默认勾选且后端强制校验 `advertisingAuthorized=true`，登录后默认使用账号推荐；Cookie 首次选择通过页面底部横幅完成，不提供广告偏好或撤回入口。必要的登录、选择记录 Cookie 不受可选 Cookie 拒绝影响。Cookie 选择和平台通知按版本持久化并重试，匿名用户同意后才执行顶层跳转同步，账号推荐不以此为前提。详细范围见 [身份与事件可靠性](identity-and-events.md)。
+- `POST /api/site/events/browse` 携带 `visitorId`、`consentVersion`、`accountConsentVersion` 和可选 `accountSubject`。账号浏览按注册授权版本校验，不依赖 Cookie 许可或映射；匿名浏览按 Cookie 授权版本和映射校验。平台以已同步商品分类标签为准，按站点与事件 ID 去重。旧授权版本事件不能恢复已失效的历史。
+- `POST /api/site/ads/request` 由媒体代理，输入 `positionCode`、`contextCategory`、可选 `visitorId` 与 `accountSubject`。账号标识以本站账号授权和同步状态为准，与可选 Cookie 分别发送；平台校验媒体和商城账号授权后优先关联账号档案，无账号历史时回退有效 Cookie 档案，无兴趣时随机补齐。媒体事件先写入 `ad_event_outbox` 再返回 `ACCEPTED`，表示本站已接收，不代表平台已计费；后台按原事件标识退避重试，永久拒绝标记为 `REJECTED`。
 
 ### 推荐和账单
 
-平台在有效历史窗口内按半衰期计算浏览权重。默认窗口 30 天、半衰期两天。候选仍按站点及商品精确匹配或标签 Jaccard 相似度召回，默认相似阈值为 0.2。排序时，精确匹配的单次浏览信号为时间权重，相似匹配为时间权重乘以标签相似度的半值。相关性取最强信号，商品兴趣由信号累加后用 `1 − exp(−信号总和)` 压缩至 0–1。兴趣分数由商品兴趣和归一化类别兴趣按 75% 和 25% 组成。总分权重默认是相关性 0.4、兴趣 0.4、商业价值 0.2。CPC 商业价值用平滑 CTR 换算成千次预期价值，按候选最大值归一化。同分按广告 ID 排序。无有效相关广告时按上下文和商业价值选择合格广告。素材默认采用响应式展示，媒体模板负责各自的位置布局。广告也可以声明 slotFormat 和 creativeSize，平台强制匹配固定规格。
+平台在有效历史窗口内按半衰期计算浏览权重。默认窗口 30 天、半衰期两天。候选仍按站点及商品精确匹配或标签 Jaccard 相似度召回，默认相似阈值为 0.2。排序时，精确匹配的单次浏览信号为时间权重，相似匹配为时间权重乘以标签相似度的半值。相关性取最强信号，商品兴趣由信号累加后用 `1 − exp(−信号总和)` 压缩至 0–1。兴趣分数由商品兴趣和归一化类别兴趣按 75% 和 25% 组成。总分权重默认是相关性 0.4、兴趣 0.4、商业价值 0.2。CPC 商业价值用平滑 CTR 换算成千次预期价值，按候选最大值归一化。同分按广告 ID 排序。无有效相关广告时，从剩余合格广告中等概率随机补齐；同页按广告 ID 去重。素材默认采用响应式展示，媒体模板负责各自的位置布局。广告也可以声明 slotFormat 和 creativeSize，平台强制匹配固定规格。
 
-配送记录固化计费模式、单价及媒体分成比例。SDK 在素材加载、页面可见且 50% 可见持续一秒后上报曝光。有效事件按分发和事件 ID 去重。点击可先于曝光。CPM 每次曝光扣减单价的千分之一，CPC 每次点击扣减单价。计费事务包含事件、预算原子扣减、收益拆分和流水。预算不足仍记录已接收的有效事件与未计费原因。媒体分成默认 70%，流水精确保留份额，按上海自然日结账时舍入两位小数。自动结账在上海时间 00:10 执行，管理员可调用 `POST /api/admin/settlements/close` 补算已结束日期。
+配送记录固化计费模式、单价及媒体分成比例。SDK 在素材加载、页面可见且 50% 可见持续一秒后上报曝光。SDK 通过 sessionStorage 暂存未确认事件，断网恢复、重新加载和页面恢复可见时补发；重试复用原 eventId、deliveryId 和事件时间。媒体持久化后由后台继续重试，服务重启可恢复。浏览器队列最多 100 条、最长 23 小时，平台仍按分发后的 24 小时有效期校验，不承诺浏览器关闭且尚未送达本站的事件必达。有效事件按分发和事件 ID 去重。点击可先于曝光。CPM 每次曝光扣减单价的千分之一，CPC 每次点击扣减单价。计费事务包含事件、预算原子扣减、收益拆分和流水。预算不足仍记录已接收的有效事件与未计费原因。媒体分成默认 70%，流水精确保留份额，按上海自然日结账时舍入两位小数。自动结账在上海时间 00:10 执行，管理员可调用 `POST /api/admin/settlements/close` 补算已结束日期。
 
 ## 数据库设计
 
 | 库 | 初始化与增量 DDL | 数据所有者 |
 | --- | --- | --- |
 | advertising_db | [平台 schema.sql](../ad-platform/server/src/main/resources/schema.sql) | 平台账号、会员、站点凭证、投放、兴趣、计费及结算 |
-| ecommerce_db | [电商 schema.sql](../ecommerce/server/src/main/resources/schema.sql) | 消费者、商家、商品、分类、标签与本地广告提交 |
+| ecommerce_db | [电商 schema.sql](../ecommerce/server/src/main/resources/schema.sql) | 消费者、商家、商品、分类、标签；旧本地广告提交表仅保留历史 |
 | news_db | [新闻 schema.sql](../news-media/server/src/main/resources/schema.sql) | 新闻栏目、新闻、本站访客及本地广告位 |
 | social_db | [图文 schema.sql](../social-media/server/src/main/resources/schema.sql) | 图文账号、帖子、评论、点赞收藏、本站访客及本地广告位 |
 
@@ -90,7 +98,7 @@ erDiagram
 
 ### 约束、事务与一致性
 
-- 广告与站点商品用 `(site_id,product_id)` 关联。电商状态同步按商品版本接收，防止过时更新覆盖新状态。商城的业务记录和平台提交键保持相同的请求 UUID。
+- 广告与站点商品用 `(site_id,product_id)` 关联。电商状态同步按商品版本接收，防止过时更新覆盖新状态。商品同步不会改变平台维护的 `bound_at` 绑定时间；历史广告对应商品在升级时保留绑定。新增商品默认未绑定，商城 `catalog_sync_revision` 用于升级后自动补同步商品资料。
 - Cookie 映射以 `(site_id,local_visitor_id)` 为主键。身份同步凭证限时消费。站点签名按站点及随机数防重放。撤回清理兴趣资料及现有跨站映射。
 - 浏览事件由 `(site_id,event_id)` 去重。曝光、点击各自以分发 ID 为主键，同时用事件 ID 唯一约束防止同一个事件被分发到另一条记录。
 - 有效事件、预算扣减及当次流水在同一事务中。扣减以剩余预算为条件原子更新。未能收费的事件写入原因。账单按 `(statement_date,kind,member_id)` 唯一。金额列保留单次 CPM 结果精度，分成最多保留 11 位小数，出账统一舍入两位。
@@ -98,6 +106,8 @@ erDiagram
 - 三个参与站点各保存本站访客授权。媒体在本库绑定已分发广告和本站浏览器会话，事件代理先验证本地归属，再让平台校验所属媒体和投放记录。
 
 ## 联调与验收
+
+本次广告创建流程验证：两端前端 ESLint、生产构建和平台路由/角色及广告创建编辑检查通过；平台后端回归覆盖自动商品关联、站点归属、未审核/停用及下架拦截、无效资料不建立关联、广告草稿及旧站点提交停用。商城后端验证连接状态、旧提交接口 410 及商品快照数据。以下既有跨站联调记录属于此前流程；本次尚未在真实数据库与浏览器重跑完整注册、创建广告、投放和计费链路。
 
 测试环境为 Java 21、Spring Boot 4.2.0、PostgreSQL 18 和 Chromium。服务绑定本机环回地址，数据库使用独立测试角色，生产前端构建连接四个实际打包的后端 JAR。HTTPS 浏览器回归使用四个独立的 .localhost 主机名和测试证书，浏览器用隔离配置运行。
 

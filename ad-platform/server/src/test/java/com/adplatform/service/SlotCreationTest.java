@@ -1,6 +1,7 @@
 package com.adplatform.service;
 import com.adplatform.dao.DeliveryDao;
 import com.adplatform.model.AdSlot;
+import com.adplatform.model.Member;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
@@ -12,6 +13,7 @@ class SlotCreationTest {
  boolean duplicate;
  final DeliveryDao dao=new DeliveryDao(null) {
    @Override public boolean publisherSite(UUID id) {return true;}
+   @Override public UUID publisherSite(long member) {return site;}
    @Override public String publisherWebsite(UUID id) {return "http://localhost:3003";}
    @Override public long insertSlot(UUID id,String code,String title,String format,String size,String status) {
      if(duplicate) throw new DuplicateKeyException("duplicate");
@@ -21,15 +23,21 @@ class SlotCreationTest {
  };
  final PublisherOwnershipService owner=new PublisherOwnershipService(null) {
    @Override public void requireConnected(UUID id) {}
+   @Override public void requireOwner(Member member) {}
  };
  final OperationLogService audit=new OperationLogService(null,null,null) {
    @Override public void success(String module,String action,long id) {}
  };
- final SlotService service=new SlotService(dao,null,audit,owner);
+ final MemberService members=new MemberService(null,null,null,null,null,null,null) {
+   @Override public Member own(String user) {
+     return new Member(7,8,"媒体","PUBLISHER","新闻站","http://localhost:3003","APPROVED","ACTIVE",null,null,null,null,null);
+   }
+ };
+ final SlotService service=new SlotService(dao,members,audit,owner);
  SlotService.Input input(String code) {return new SlotService.Input(site,"测试广告位",code,"ACTIVE");}
  @Test void allPresetPositionsMapToMediaCodes() {
    for(var position:com.adplatform.model.AdPosition.PRESETS) {
-     var result=service.save("admin",true,null,input(position.positionCode()));
+     var result=service.save("publisher",false,null,input(position.positionCode()));
      assertEquals(position.positionCode(),result.code());
      assertEquals(position.format(),result.format()); assertEquals(position.size(),result.size());
    }
@@ -41,19 +49,19 @@ class SlotCreationTest {
  }
  @Test void unknownPositionsAreRejectedBeforeWrite() {
    for(String code:List.of("", "unknown", "横幅"))
-     assertThrows(ResponseStatusException.class,()->service.save("admin",true,null,input(code)));
+     assertThrows(ResponseStatusException.class,()->service.save("publisher",false,null,input(code)));
    assertNull(stored);
  }
  @Test void duplicatePositionHasActionableError() {
    duplicate=true;
-   assertEquals(409,assertThrows(ResponseStatusException.class,()->service.save("admin",true,null,input("banner"))).getStatusCode().value());
+   assertEquals(409,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,null,input("banner"))).getStatusCode().value());
  }
  @Test void editingAnotherSiteIsRejected() {
    stored=new AdSlot(1,UUID.randomUUID(),"banner","广告位","横幅","728×90","ACTIVE");
-   assertEquals(404,assertThrows(ResponseStatusException.class,()->service.save("admin",true,1L,input("banner"))).getStatusCode().value());
+   assertEquals(404,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,1L,input("banner"))).getStatusCode().value());
  }
  @Test void editingCannotChangePlacement() {
    stored=new AdSlot(1,site,"banner","广告位","横幅","728×90","ACTIVE");
-   assertEquals(400,assertThrows(ResponseStatusException.class,()->service.save("admin",true,1L,input("sidebar"))).getStatusCode().value());
+   assertEquals(400,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,1L,input("sidebar"))).getStatusCode().value());
  }
 }

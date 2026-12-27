@@ -4,6 +4,9 @@ import com.adplatform.dto.ApiResult;
 import com.adplatform.service.IdentityService;
 import jakarta.servlet.http.*;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
@@ -17,6 +20,8 @@ public class IdentityController {
     record SyncStart(@NotNull UUID visitorId, @NotNull UUID state) {}
     record Claim(@NotNull UUID visitorId, @NotNull UUID state, @NotNull UUID code) {}
     record Revoke(@NotNull UUID visitorId) {}
+    record Consent(@NotNull UUID visitorId, @NotBlank @Pattern(regexp="granted|denied") String choice,
+                   @Positive long version, UUID accountSubject) {}
     private final IdentityService service;
     private final SiteRequest requests;
     private final boolean secure;
@@ -62,6 +67,20 @@ public class IdentityController {
         var verified = requests.read(request, response, Revoke.class);
         service.revoke(verified.site(), verified.input().visitorId());
         return ApiResult.success(null);
+    }
+
+    @PostMapping("/site/identity/consent")
+    public ApiResult<?> consent(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        var verified = requests.read(request, response, Consent.class);
+        var input = verified.input();
+        service.consent(verified.site(), input.visitorId(), "granted".equals(input.choice()), input.version(), input.accountSubject());
+        return ApiResult.success(null);
+    }
+
+    @PostMapping("/site/identity/status")
+    public ApiResult<?> status(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        var verified = requests.read(request, response, Revoke.class);
+        return ApiResult.success(Map.of("synced", service.synced(verified.site(), verified.input().visitorId())));
     }
 
 }

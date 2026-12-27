@@ -18,6 +18,9 @@ public class IdentityService {
 
     @Transactional
     public UUID start(SignedSite site, UUID localVisitor, UUID state) {
+        if (!dao.lockConsented(site.siteId(), localVisitor)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "请先允许个性化广告");
+        }
         URI origin = siteUri(site.websiteUrl());
         UUID id = UUID.randomUUID();
         dao.start(new IdentityDao.SyncTicket(id, site.siteId(), localVisitor, state,
@@ -55,6 +58,9 @@ public class IdentityService {
 
     @Transactional
     public void claim(SignedSite site, UUID visitor, UUID state, UUID code) {
+        if (!dao.lockConsented(site.siteId(), visitor)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "个性化授权已撤回");
+        }
         UUID platformVisitor = dao.consume(site.siteId(), code, state, visitor);
         if (platformVisitor == null || !dao.lockAuthorized(platformVisitor)) {
             LOG.warn("cookie synchronization claim=rejected site={}", site.siteId());
@@ -66,8 +72,26 @@ public class IdentityService {
 
     @Transactional
     public void revoke(SignedSite site, UUID visitor) {
+        dao.denyConsent(site.siteId(), visitor);
         dao.revoke(site.siteId(), visitor);
         LOG.info("visitor consent result=withdrawn site={}", site.siteId());
+    }
+
+    @Transactional
+    public void consent(SignedSite site, UUID visitor, boolean allowed, long version, UUID account) {
+        if (!dao.consent(site.siteId(), visitor, allowed, version)) return;
+        if (!allowed) {
+            dao.revoke(site.siteId(), visitor);
+            if (account != null && "ADVERTISER".equals(site.memberType())) {
+                dao.clearAccount(AccountContactService.accountProfile(site, account));
+            }
+        }
+        LOG.info("visitor consent allowed={} site={} version={}", allowed, site.siteId(), version);
+    }
+
+    @Transactional
+    public boolean synced(SignedSite site, UUID visitor) {
+        return dao.lockConsented(site.siteId(), visitor) && dao.resolve(site.siteId(), visitor) != null;
     }
 }
 

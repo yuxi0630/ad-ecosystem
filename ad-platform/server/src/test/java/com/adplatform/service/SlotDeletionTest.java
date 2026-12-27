@@ -49,9 +49,9 @@ class SlotDeletionTest {
         assertFalse(deleted);
     }
 
-    @Test void administratorCanDeleteDisabledSlot() {
+    @Test void administratorCannotDeleteDisabledSlot() {
         stored = new AdSlot(1, site, "banner", "顶部广告", "横幅", "1200×240", "DISABLED");
-        service.delete("admin", true, 1);
-        assertTrue(deleted);
+        assertEquals(403,assertThrows(ResponseStatusException.class,()->service.delete("admin", true, 1)).getStatusCode().value());
+        assertFalse(deleted);
     }
 }

@@ -4,14 +4,14 @@ import { useResource } from '../../hooks/useResource.js';
 import { useShopSession } from '../../hooks/useShopSession.js';
 import { orderCategories } from './categoryOrder.js';
 
-const categoryPreviewCount = 8;
+const categoryPreviewCount = 10;
 
 function CategoryNavigation({ categories, category }) {
   const [expanded, setExpanded] = useState(false);
-  const extraCategoriesId = useId();
+  const categoryListId = useId();
   const preview = categories.slice(0, categoryPreviewCount);
 
-  if (!expanded && category && categories.includes(category) && !preview.includes(category)) {
+  if (category && categories.includes(category) && !preview.includes(category)) {
     preview[categoryPreviewCount - 1] = category;
   }
 
@@ -20,18 +20,17 @@ function CategoryNavigation({ categories, category }) {
     to={'/products?category=' + encodeURIComponent(item)}>{item}</Link>;
 
   return <nav className="shop-navigation" aria-label="商品栏目">
-    <div className="shop-container">
-      <div className="shop-navigation-row">
+    <div className="shop-container shop-category-grid">
+      <div id={categoryListId} className="shop-navigation-row">
         {preview.map(categoryLink)}
-        {remaining.length > 0 && <button type="button" className="shop-navigation-toggle"
-          aria-expanded={expanded} aria-controls={extraCategoriesId} onClick={() => setExpanded(open => !open)}>
+        {expanded && remaining.map(categoryLink)}
+      </div>
+      {remaining.length > 0 && <button type="button" className="shop-navigation-toggle"
+          aria-expanded={expanded} aria-controls={categoryListId} onClick={() => setExpanded(open => !open)}>
           {expanded ? '收起分类' : '展开分类'}
           <span className="shop-navigation-chevron" aria-hidden="true" />
         </button>}
-      </div>
-      {remaining.length > 0 && <div id={extraCategoriesId} className="shop-navigation-row shop-navigation-extra" hidden={!expanded}>
-        {remaining.map(categoryLink)}
-      </div>}
+
     </div>
   </nav>;
 }
@@ -50,6 +49,7 @@ export default function ShopHeader() {
   const category = params.get('category') || '';
   const home = location.pathname === '/' && !location.search;
   const catalog = location.pathname.startsWith('/products');
+  const profilePage = location.pathname.replace(/\/$/, '') === '/account';
   const accountPage = ['/login', '/register'].includes(location.pathname.replace(/\/$/, ''));
 
   function search(event) {
@@ -68,7 +68,7 @@ export default function ShopHeader() {
           </Link>
           {!accountPage && <nav aria-label="账号导航">
             {user ? <>
-              <Link to="/account">{user.nickname}</Link>
+              <Link className="shop-center-link" to="/account"><span className="shop-nav-avatar" aria-hidden="true">{Array.from(user.nickname || user.username)[0]?.toUpperCase()}</span>个人中心</Link>
               {user.role === 'MERCHANT' && <Link to="/merchant">商城运营后台</Link>}
               <button type="button" onClick={logout}>退出登录</button>
             </> : <>
@@ -78,7 +78,7 @@ export default function ShopHeader() {
           </nav>}
         </div>
       </div>
-      {!accountPage && <div className="shop-container shop-header-row">
+      {!accountPage && !profilePage && <div className="shop-container shop-header-row">
         <nav className="shop-primary-nav" aria-label="商城导航">
           <Link aria-current={home ? 'page' : undefined} to="/">首页</Link>
           <Link aria-current={catalog && !category ? 'page' : undefined} to="/products">全部商品</Link>

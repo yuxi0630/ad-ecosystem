@@ -21,10 +21,21 @@ public class RegistrationConnectionController {
     private final CredentialIssuer issuer;
     private final MemberService members;
     private final PublisherOwnershipService ownership;
+    private CredentialPushService pushes;
+    @org.springframework.beans.factory.annotation.Autowired
+    void setPushes(CredentialPushService pushes) { this.pushes = pushes; }
     public RegistrationConnectionController(JdbcTemplate db,PasswordEncoder encoder,CredentialIssuer issuer,MemberService members,PublisherOwnershipService ownership) {
         this.db=db;this.encoder=encoder;this.issuer=issuer;this.members=members;this.ownership=ownership;
     }
     public record Delivery(@NotNull UUID request,@NotBlank @Size(max=100) String token,@Size(max=100) String apiKey) {}
+
+    @PostMapping("/enable-push")
+    @Transactional
+    public void enablePush(@Valid @RequestBody Delivery input) {
+        long member = member(input);
+        db.update("UPDATE publisher_registration_consents SET token_ciphertext=? WHERE member_id=?", issuer.encrypt(input.token()), member);
+        pushes.enqueue(member);
+    }
     private long member(Delivery input) {
         var rows=db.query("SELECT member_id,token_hash,origin FROM publisher_registration_consents WHERE request_id=?",
             (rs,row)->new Consent(rs.getLong(1),rs.getString(2),rs.getString(3)),input.request());

@@ -6,6 +6,12 @@
   --line-light: #f1e8df;
   --accent-soft: #f6dfd1;
   --card-shadow: 0 3px 10px rgb(68 44 28 / 5%);
+  --consent-accent: var(--accent);
+  --consent-ink: var(--ink);
+  --consent-muted: var(--muted);
+  --consent-line: var(--line);
+  --consent-surface: var(--surface-warm);
+  --consent-tint: var(--surface-muted);
 }
 
 .social-header {

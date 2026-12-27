@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "check:routes": "node scripts/check-routes.mjs",
+    "check:reporting": "node scripts/check-reporting.mjs",
     "check:media-ads": "node scripts/check-media-ads.mjs"
   },
   "dependencies": {

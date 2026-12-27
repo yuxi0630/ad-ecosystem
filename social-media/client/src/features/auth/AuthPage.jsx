@@ -1,3 +1,4 @@
+import RegistrationAuthorization from '../../../../../shared/ui/RegistrationAuthorization.jsx';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BackLink from '../../components/BackLink.jsx';
@@ -30,7 +31,7 @@ export default function AuthPage({ auth, register = false }) {
     try {
       await auth.authenticate(register ? 'register' : 'login', {
         username: fields.username, password: fields.password, ...(register && {
-          nickname: fields.nickname, contact: { channel, recipient: fields.recipient.trim() },
+          nickname: fields.nickname, advertisingAuthorized: fields.advertisingAuthorized === 'on', contact: { channel, recipient: fields.recipient.trim() },
         }),
       });
       navigate(from, { replace: true });
@@ -80,6 +81,7 @@ export default function AuthPage({ auth, register = false }) {
             placeholder={channel === 'email' ? 'name@example.com' : '输入手机号'}
             maxLength={channel === 'email' ? 254 : 16} /></label>
         </div>}
+      {register && <RegistrationAuthorization />}
         {(error || auth.error) && <p className="error" role="alert">{error || auth.error}</p>}
         <button className="activity-primary" disabled={busy || auth.loading}>{busy ? '处理中…' : label}</button>
       </form>

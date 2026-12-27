@@ -10,6 +10,7 @@ const memberNavigation = {
   PUBLISHER: { to: "/publisher/website", label: "媒体网站与入驻状态" },
 };
 const businessItems = {
+  products: "创建广告",
   ads: "广告管理",
   slots: "广告位管理",
   interests: "兴趣档案",
@@ -19,7 +20,7 @@ const businessItems = {
 };
 const roleItems = {
   ADMIN: ["ads", "slots", "interests", "reports", "settlements", "logs"],
-  ADVERTISER: ["ads", "reports", "settlements"],
+  ADVERTISER: ["products", "ads", "reports", "settlements"],
   PUBLISHER: ["slots", "reports", "settlements"],
 };
 

@@ -25,12 +25,17 @@ public class BrowseService {
         this.users = users;
     }
 
-    public void collect(UUID visitor, long productId, UUID eventId, OffsetDateTime time, String username) {
-        var account = username == null ? null : users.advertisingSubject(username);
-        if (visitors.personalized(visitor) == null || products.visible(productId) == null) return;
+    public void collect(UUID visitor, long productId, UUID eventId, OffsetDateTime time, String username,
+                        long consentVersion, long accountConsentVersion) {
+        if (visitor == null || products.visible(productId) == null) return;
+        var authorization = users.advertisingAuthorization(username);
+        var account = authorization.allowed() && !authorization.pending() ? users.advertisingSubject(username) : null;
+        if (accountConsentVersion > 0 && (account == null || authorization.version() != accountConsentVersion)) return;
+        if (account != null && accountConsentVersion == 0) return;
+        if (account == null && (visitors.personalized(visitor) == null || visitors.version(visitor) != consentVersion)) return;
         var now = OffsetDateTime.now();
         if (time.isBefore(now.minusMinutes(5)) || time.isAfter(now.plusMinutes(5))) return;
-        var event = new Pending(eventId, visitor, productId, time, account);
+        var event = new Pending(eventId, visitor, productId, time, account, consentVersion, accountConsentVersion);
         if (dao.add(event)) send(event);
     }
 
@@ -43,7 +48,10 @@ public class BrowseService {
     }
 
     private void send(Pending event) {
-        if (visitors.personalized(event.visitorId()) == null) return;
+        if (event.accountSubject() != null) {
+            if (!users.accountAuthorized(event.accountSubject(),event.accountConsentVersion())) return;
+        } else if (visitors.personalized(event.visitorId()) == null
+                || visitors.version(event.visitorId()) != event.consentVersion()) return;
         try {
             platform.call("POST", "/api/site/events/browse", event);
             dao.success(event.eventId());

@@ -9,7 +9,8 @@ public final class SocialInput {
     public record Registration(@NotBlank @Pattern(regexp = "[a-zA-Z0-9_]{3,24}") String username,
                                @NotBlank @Size(min = 6, max = 72) String password,
                                @NotBlank @Size(max = 24) String nickname,
-                               @NotNull @Valid RegistrationContact contact) {}
+                               @NotNull @Valid RegistrationContact contact,
+                               @AssertTrue(message="请勾选个性化广告授权后注册") boolean advertisingAuthorized) {}
     public record Profile(@NotBlank @Size(max = 24) String name, @NotNull @Size(max = 100) String bio) {}
     public record Post(@NotBlank @Size(max = 500) String body, @NotBlank @Size(max = 60) String category,
                        @Size(max = 1_400_000) String cover) {}

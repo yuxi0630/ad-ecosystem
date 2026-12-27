@@ -18,6 +18,15 @@ public class UserService {
     private final PasswordEncoder encoder;
     private final AuthenticationManager authentication;
 
+    @Transactional
+    public void changePassword(String username, com.adecosystem.account.PasswordChange.Input input) {
+        var account = dao.find(username);
+        if (account == null || !account.loginEnabled()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请重新登录");
+        var hash = com.adecosystem.account.PasswordChange.encode(input, account.passwordHash(), encoder);
+        if (!dao.changePassword(account.user().id(), account.passwordHash(), hash))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "账号信息已变化，请重试");
+    }
+
     public UserService(UserDao dao, PasswordEncoder encoder, AuthenticationManager authentication) {
         this.dao = dao;
         this.encoder = encoder;

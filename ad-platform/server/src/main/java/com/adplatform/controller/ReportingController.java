@@ -18,8 +18,9 @@ public class ReportingController {
     public ApiResult<?> statistics(Authentication user,
         @RequestParam(required = false) LocalDate from,@RequestParam(required = false) LocalDate to,
         @RequestParam(required = false) Long adId,@RequestParam(required = false) UUID mediaSiteId,
-        @RequestParam(required = false) Long slotId,@RequestParam(defaultValue = "false") boolean daily) {
-        return ApiResult.success(service.statistics(user,new ReportingFilter(from,to,adId,mediaSiteId,slotId),daily));
+        @RequestParam(required = false) Long slotId,@RequestParam(required = false) Long advertiserId,
+        @RequestParam(defaultValue = "false") boolean daily) {
+        return ApiResult.success(service.statistics(user,new ReportingFilter(from,to,adId,mediaSiteId,slotId,advertiserId),daily));
     }
 
     @GetMapping("/statistics/charges")
@@ -31,6 +32,33 @@ public class ReportingController {
 
     @GetMapping("/settlements")
     public ApiResult<?> settlements(Authentication user) { return ApiResult.success(service.settlements(user)); }
+
+    @GetMapping("/reporting/options")
+    public ApiResult<?> options(Authentication user) { return ApiResult.success(service.options(user)); }
+
+    @GetMapping("/billing/records")
+    public ApiResult<?> records(Authentication user,
+        @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to,
+        @RequestParam(required=false) Long adId,@RequestParam(required=false) Long advertiserId,
+        @RequestParam(required=false) UUID mediaSiteId,@RequestParam(required=false) Long slotId,
+        @RequestParam(required=false) String result,@RequestParam(defaultValue="1") int page,
+        @RequestParam(defaultValue="10") int pageSize) {
+        return ApiResult.success(service.records(user,new ReportingFilter(from,to,adId,mediaSiteId,slotId,advertiserId),result,page,pageSize));
+    }
+
+    @GetMapping("/settlements/history")
+    public ApiResult<?> history(Authentication user,
+        @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to,
+        @RequestParam String kind,@RequestParam(required=false) Long memberId,
+        @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="10") int pageSize) {
+        return ApiResult.success(service.statements(user,new ReportingFilter(from,to,null,null,null),kind,memberId,page,pageSize));
+    }
+
+    @GetMapping("/settlements/{id}/records")
+    public ApiResult<?> statementRecords(Authentication user,@PathVariable long id,
+        @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="10") int pageSize) {
+        return ApiResult.success(service.statementRecords(user,id,page,pageSize));
+    }
 
     @PostMapping("/admin/settlements/close")
     public ApiResult<?> close() { return ApiResult.success(service.closeDays()); }

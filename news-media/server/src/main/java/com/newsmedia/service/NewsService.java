@@ -33,6 +33,13 @@ public class NewsService {
 
     public List<Comment> comments(long articleId) { return readers.comments(articleId); }
 
+    public void deleteComment(long id, String username) {
+        var reader = username == null ? null : accounts.find(username);
+        if (reader == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录");
+        if (!readers.deleteComment(id, reader.id()))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "评论不存在或无权删除");
+    }
+
     public List<Comment> comment(long articleId, String username, String body) {
         var reader = username == null ? null : accounts.find(username);
         if (reader == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "登录后可以发表评论");

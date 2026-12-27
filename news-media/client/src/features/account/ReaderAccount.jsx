@@ -1,3 +1,4 @@
+import RegistrationAuthorization from '../../../../../shared/ui/RegistrationAuthorization.jsx';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { request } from '../../api/request.js';
@@ -15,13 +16,13 @@ export default function ReaderAccount({ register, onLogin }) {
 
   async function submit(event) {
     event.preventDefault();
-    const { username, password, recipient } = Object.fromEntries(new FormData(event.currentTarget));
+    const { username, password, recipient, advertisingAuthorized } = Object.fromEntries(new FormData(event.currentTarget));
     const contact = register ? { channel, recipient: recipient.trim() } : null;
     setPending(true);
     setError('');
     try {
       const { user } = await request(register ? '/auth/register' : '/auth/login', {
-        method: 'POST', body: register ? { username, password, contact } : { username, password },
+        method: 'POST', body: register ? { username, password, contact, advertisingAuthorized: advertisingAuthorized === 'on' } : { username, password },
       });
       onLogin(user);
       navigate(returnTo || state?.from || '/', { replace: true });
@@ -47,8 +48,8 @@ export default function ReaderAccount({ register, onLogin }) {
         <label htmlFor="reader-password">密码</label>
         <div className="reader-password">
           <input id="reader-password" name="password" type={showPassword ? 'text' : 'password'}
-            autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 8 : undefined} maxLength={72}
-            placeholder={register ? '至少 8 个字符' : '输入密码'} />
+            autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 6 : undefined} maxLength={72}
+            placeholder={register ? '至少 6 个字符' : '输入密码'} />
           <button className="password-visibility" type="button" aria-controls="reader-password"
             aria-label={showPassword ? '隐藏密码' : '显示密码'} data-password-visible={showPassword}
             onClick={() => setShowPassword(value => !value)} />
@@ -66,6 +67,7 @@ export default function ReaderAccount({ register, onLogin }) {
             placeholder={channel === 'email' ? 'name@example.com' : '手机号或带国家区号的号码'} />
         </label>
       </div>}
+      {register && <RegistrationAuthorization />}
       {error && <p className="reader-account-error" role="alert">{error}</p>}
       <button className="reader-account-submit" disabled={pending}>{pending ? '提交中…' : register ? '注册' : '登录'}</button>
     </form>

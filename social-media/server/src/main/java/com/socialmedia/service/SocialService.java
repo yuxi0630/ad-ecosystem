@@ -18,6 +18,15 @@ public class SocialService {
     private final SocialDao dao;
     private final PasswordEncoder encoder;
     private final AuthenticationManager manager;
+    @Transactional
+    public void changePassword(String username, com.adecosystem.account.PasswordChange.Input input) {
+        var account = dao.account(username);
+        if (account == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请重新登录");
+        var hash = com.adecosystem.account.PasswordChange.encode(input, account.passwordHash(), encoder);
+        if (!dao.changePassword(account.user().id(), account.passwordHash(), hash))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "账号信息已变化，请重试");
+    }
+
     public SocialService(SocialDao dao, PasswordEncoder encoder, AuthenticationManager manager) {
         this.dao = dao;
         this.encoder = encoder;

@@ -36,6 +36,12 @@ public class SiteConnectionController {
                            @NotNull @Pattern(regexp = TOKEN) String verifier) {}
     public record StatusCheck() {}
 
+    @GetMapping("/api/advertiser/product-connection")
+    public ResponseEntity<ApiResult<?>> productConnection(Principal user) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(ApiResult.success(connections.productConnection(user.getName())));
+    }
+
     @GetMapping("/api/merchant-connection")
     public ApiResult<?> preview(Principal user, @RequestParam String callback) {
         return ApiResult.success(connections.preview(user.getName(), callback));

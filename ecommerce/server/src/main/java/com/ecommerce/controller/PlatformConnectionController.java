@@ -43,7 +43,8 @@ public class PlatformConnectionController {
                 : connection.credential()!=null ? "RECONNECT_REQUIRED" : consent ? "SYNCING" : "REGISTRATION_REQUIRED";
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResult.success(Map.of(
-            "eligible", eligible, "connected", state.equals("CONNECTED"), "state", state)));
+            "eligible", eligible, "connected", state.equals("CONNECTED"), "state", state,
+            "platformProductsUrl", connection.platformPublicUrl().resolve("/advertiser/products").toString())));
     }
 
     @PostMapping

@@ -48,5 +48,10 @@ public class AdController {
     public ApiResult<?> status(Principal user, @PathVariable long id, @Valid @RequestBody Delivery input) {
         return ApiResult.success(service.delivery(user.getName(), id, input.status()));
     }
-}
 
+    @DeleteMapping("/ads/{id}")
+    public ApiResult<?> delete(Principal user, @PathVariable long id) {
+        service.delete(user.getName(), id);
+        return ApiResult.success(null);
+    }
+}

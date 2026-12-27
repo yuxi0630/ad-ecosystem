@@ -1,3 +1,5 @@
+import PasswordChangeForm from '../../../../../shared/ui/PasswordChangeForm.jsx';
+import { request } from '../../api/request.js';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useResource } from '../../hooks/useResource.js';
@@ -9,6 +11,7 @@ const sections = [
   ['saved', '我的收藏'],
   ['liked', '我的点赞'],
   ['comments', '我的评论'],
+  ['security', '账号安全'],
 ];
 
 const emptyMessages = {
@@ -33,7 +36,7 @@ export default function Profile({ activity, reactions }) {
   const liked = (posts || []).filter(post => reactions[post.id]?.liked);
   const items = { posts: ownPosts, saved, liked }[tab];
   const counts = { posts: ownPosts.length, comments: comments.length, saved: saved.length, liked: liked.length };
-  const [emptyIcon, emptyMessage] = emptyMessages[tab];
+  const [emptyIcon, emptyMessage] = emptyMessages[tab] || ['', ''];
   const needsArticles = tab === 'saved' || tab === 'liked';
   const loading = needsArticles && !articles && !error;
 
@@ -91,6 +94,7 @@ export default function Profile({ activity, reactions }) {
               </Link>
             ))}
           </nav>
+          {tab === 'security' && <PasswordChangeForm request={request} />}
           {needsArticles && error && <p className="error" role="alert">{error}</p>}
           {loading && <p className="profile-loading" role="status">正在加载图文…</p>}
           {tab === 'comments' && comments.length > 0 && (

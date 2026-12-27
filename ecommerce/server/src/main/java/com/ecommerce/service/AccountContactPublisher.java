@@ -22,6 +22,7 @@ public class AccountContactPublisher {
     }
 
     public void publishFor(String username) {
+        if (!platform.configured()) return;
         try {
             var contact = users.pendingContact(username);
             if (contact != null) publish(contact);
@@ -32,6 +33,7 @@ public class AccountContactPublisher {
 
     @Scheduled(fixedDelay = 5000)
     public void publishPending() {
+        if (!platform.configured()) return;
         for (var contact : users.pendingContacts()) {
             if (!publish(contact)) break;
         }
@@ -40,8 +42,9 @@ public class AccountContactPublisher {
     private boolean publish(PendingContact contact) {
         try {
             platform.call("POST", "/api/site/identity/account-contact", Map.of(
-                "accountSubject", contact.subject(), "channel", contact.channel(), "recipient", contact.recipient()));
-            users.markContactPublished(contact.subject());
+                "accountSubject", contact.subject(), "channel", contact.channel(), "recipient", contact.recipient(),
+                "authorized", contact.allowed(), "consentVersion", contact.version()));
+            users.markContactPublished(contact.subject(), contact.version());
             return true;
         } catch (ResponseStatusException exception) {
             LOG.warn("account contact publication deferred status={}", exception.getStatusCode().value());

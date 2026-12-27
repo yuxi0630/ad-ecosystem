@@ -1,6 +1,9 @@
 import { request } from './request.js';
-import { getMember } from './member.js';
+import { getMember, listMembers } from './member.js';
 import { dateInputValue } from '../utils.js';
+
+export const listAdvertiserProducts = () => request('/advertiser/products').then(rows =>
+  rows.map(({ product, bound }) => ({ ...product, bound })));
 
 function adTimestamp(value, label, endOfDay = false) {
   if (!value) return null;
@@ -14,7 +17,7 @@ function adTimestamp(value, label, endOfDay = false) {
 
 async function listAdminAds() {
   const rows = visibleAds(await request('/admin/ads'));
-  const missing = row => !row.applicantWebsite || !row.advertiserUsername;
+  const missing = row => !row.applicantWebsite || !row.advertiserUsername || !row.applicantWebsiteUrl;
   const memberIds = [...new Set(rows.filter(missing).map(row => row.advertiserId).filter(Boolean))];
   if (!memberIds.length) return rows;
 
@@ -29,6 +32,7 @@ async function listAdminAds() {
     return applicant ? {
       ...row,
       applicantWebsite: row.applicantWebsite || applicant.website_name,
+      applicantWebsiteUrl: row.applicantWebsiteUrl || applicant.website_url,
       advertiserUsername: row.advertiserUsername || applicant.account?.username,
     } : row;
   });
@@ -38,22 +42,34 @@ function visibleAds(rows) {
   return rows.filter(row => !['WITHDRAWN', 'DELETED'].includes(row.auditStatus));
 }
 
-export function listBusiness(kind, role, from, to) {
+async function listSlots(role) {
+  const rows = await request('/ad-slots');
+  if (!rows.some(row => !row.websiteName || !row.websiteUrl || !row.publisherUsername)) return rows;
+  // Existing slots already carry siteId. Older servers can supply their display fields via the member binding.
+  let members;
+  if (role === 'ADMIN') {
+    const publishers = await listMembers({ type: 'PUBLISHER' });
+    const results = await Promise.allSettled(publishers.map(member => getMember(true, member.id)));
+    members = results.filter(result => result.status === 'fulfilled').map(result => result.value);
+  } else {
+    members = [await getMember(false)];
+  }
+  const bySite = new Map(members.map(member => [member.credential?.site_id || member.credential?.siteId, member]));
+  return rows.map(row => {
+    const member = bySite.get(row.siteId);
+    return member ? { ...row, websiteName: row.websiteName || member.website_name,
+      websiteUrl: row.websiteUrl || member.website_url,
+      publisherUsername: row.publisherUsername || member.account?.username } : row;
+  });
+}
+
+export function listBusiness(kind, role) {
   if (kind === 'ads') return role === 'ADMIN' ? listAdminAds() : request('/ads').then(visibleAds);
-  if (kind === 'slots') return request('/ad-slots');
+  if (kind === 'slots') return listSlots(role);
   if (kind === 'interests') return request('/admin/interests').then(rows => rows.map(row => ({
     ...row, title: '访客兴趣档案', time: String(row.time),
   })));
-  if (kind === 'settlements') return request('/settlements').then(rows => rows.map(row => ({
-    ...row, title: row.kind === 'PUBLISHER' ? '媒体收益账单' : '投放商账单', date: row.period,
-  })));
-  const params = new URLSearchParams();
-  if (kind === 'trend') params.set('daily', 'true');
-  if (from) params.set('from', from);
-  if (to) params.set('to', to);
-  return request('/statistics?' + params).then(rows => rows.map(row => ({
-    ...row, id: [row.date, row.adId, row.mediaSiteId, row.slotId].join(':'), ctr: row.ctr + '%',
-  })));
+  throw new Error('不支持的业务类型');
 }
 
 export function saveBusiness(kind, body, role, action) {
@@ -79,20 +95,13 @@ export function saveBusiness(kind, body, role, action) {
   return request(path, {
     method: body.id ? 'PUT' : 'POST',
     body: {
-      productId, title, description, imageUrl, billingType, unitPrice, totalBudget, slotFormat, creativeSize,
+      productId: Number(productId), title, description, imageUrl, billingType, unitPrice, totalBudget, slotFormat, creativeSize: creativeSize || null,
       startTime: start,
       endTime: end,
     }
   });
 }
 
-export const deleteBusiness = (id, kind) => request((kind === 'slots' ? '/ad-slots/' : '/admin/interests/') + encodeURIComponent(id), { method: 'DELETE' });
+export const deleteBusiness = (id, kind) => request((kind === 'slots' ? '/ad-slots/' : kind === 'ads' ? '/ads/' : '/admin/interests/') + encodeURIComponent(id), { method: 'DELETE' });
 
 export const interestDetail = id => request('/admin/interests/' + encodeURIComponent(id));
-
-export function chargeDetails(report) {
-  const params = new URLSearchParams({
-    from: report.date, to: report.date, adId: report.adId, mediaSiteId: report.mediaSiteId, slotId: report.slotId,
-  });
-  return request('/statistics/charges?' + params);
-}

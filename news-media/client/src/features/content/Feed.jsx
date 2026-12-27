@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useResource } from '../../hooks/useResource.js';
 import AdCard from '../advertising/AdCard.jsx';
 import Comments from './Comments.jsx';
+import NewsLikeButton from './NewsLikeButton.jsx';
 
 const pageSize = 10;
 const articleUrl = article => '/posts/' + article.id;
@@ -57,6 +58,7 @@ function ArticleView({ id, articles, user }) {
         {article.sourceName && <span>{article.sourceName.startsWith('澄明资讯·') ? '原创故事' : '来源'} · {article.sourceName.replace(/（模拟）$/, '')}</span>}
         <Link to={categoryUrl(article.category)}>返回{article.category}频道 <span aria-hidden="true">→</span></Link>
       </div>
+      <NewsLikeButton key={article.id} articleId={article.id} user={user} />
       <AdCard slot="article-comments" category={article.category} />
       <Comments articleId={id} user={user} />
     </article>

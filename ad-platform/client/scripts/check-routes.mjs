@@ -54,8 +54,19 @@ try {
     ["/admin/logs", "ADMIN", "操作日志"],
     ["/admin/reports", "ADMIN", "统计报表"],
     ["/advertiser/ads", "ADVERTISER", "<h1>投放管理</h1>"],
+    ["/advertiser/products", "ADVERTISER", "<h1>创建广告</h1>"],
     ["/publisher/slots", "PUBLISHER", "广告位管理"],
     ["/publisher/settlements", "PUBLISHER", "历史结算"],
+    ["/admin", "ADMIN", "会员总数"],
+    ["/admin", "ADMIN", "会员入驻审核"],
+    ["/admin", "ADMIN", "广告投放审核"],
+    ["/admin/reports", "ADMIN", "全部商家"],
+    ["/advertiser/reports", "ADVERTISER", "平均点击成本"],
+    ["/publisher/reports", "PUBLISHER", "媒体收益"],
+    ["/admin/settlements", "ADMIN", "广告主扣费记录"],
+    ["/admin/settlements", "ADMIN", "媒体结算单"],
+    ["/advertiser/settlements", "ADVERTISER", "实际扣费"],
+    ["/publisher/settlements", "PUBLISHER", "本站收益"],
     ["/admin/members/12", "ADMIN", "正在加载"],
     ["/membership", "ADVERTISER", "正在加载"],
     ["/publisher/website", "PUBLISHER", "正在加载"],
@@ -67,6 +78,13 @@ try {
   ];
   for (const [path, role, text] of cases)
     assert.ok(render(path, role).includes(text), path + " " + role);
+  assert.ok(!render('/advertiser/settlements', 'ADVERTISER').includes('媒体结算单'));
+  assert.ok(!render('/publisher/settlements', 'PUBLISHER').includes('广告主账单'));
+  assert.ok(!render('/advertiser/reports', 'ADVERTISER').includes('全部商家'));
+  assert.ok(!render('/admin/slots', 'ADMIN').includes('新建广告位'));
+  assert.ok(!render('/admin/slots', 'ADMIN').includes('兴趣概览'));
+  assert.ok(!render('/admin/interests', 'ADMIN').includes('启用状态'));
+  assert.ok(!render('/admin/interests', 'ADMIN').includes('新建广告位'));
   for (const [path, role] of [
     ["/admin/members", null],
     ["/membership", null],
@@ -77,6 +95,9 @@ try {
     ["/admin", "PUBLISHER"],
     ["/publisher", "ADVERTISER"],
     ["/advertiser", "PUBLISHER"],
+    ["/advertiser/products", "PUBLISHER"],
+    ["/advertiser/products", "ADMIN"],
+    ["/advertiser/products", null],
     ["/membership", "ADMIN"],
     ["/login", "ADMIN"],
     ["/register", "PUBLISHER"],
@@ -88,13 +109,31 @@ try {
   );
   const editor = renderToString(React.createElement(AdEditor, {
     ad: {
+      id: 1,
       title: "测试广告", description: "广告文案", productId: 42,
       imageUrl: "https://example.test/ad.jpg", billingType: "CPC",
       unitPrice: 1, totalBudget: 100, startTime: "2026-12-23", endTime: "2026-12-24",
     },
   }));
   assert.match(editor, /商品标识<input(?=[^>]*readonly="")(?=[^>]*value="42")[^>]*>/i);
-  console.log("Passed 34 route, role and session checks and the ad product ID read-only check.");
+  const creating = renderToString(React.createElement(AdEditor, {
+    ad: { title: '', description: '', productId: 42, imageUrl: '', billingType: 'CPC', unitPrice: 1, totalBudget: 100 },
+    products: [{ productId: 42, name: '待推广商品', bound: false }],
+  }));
+  assert.ok(creating.includes('创建广告') && creating.includes('待推广商品'));
+  assert.ok(creating.includes('推广商品') && !creating.includes('绑定商品'));
+  assert.ok(!creating.includes('readonly'));
+  assert.ok(creating.includes('ad-editor-dialog') && creating.includes('ad-editor-footer'));
+  assert.ok(creating.includes('ad-editor-billing') && creating.includes('投放开始日期'));
+  assert.ok(!creating.includes('素材形式') && !creating.includes('素材尺寸'));
+  const { default: AdDetails } = await server.ssrLoadModule('/src/features/campaigns/AdDetails.jsx');
+  const details = renderToString(React.createElement(AdDetails, {
+    ad: { id: 1, title: '小额计费广告', productId: 42, billingType: 'CPM', unitPrice: 1, totalBudget: 100, spentAmount: .001,
+      startTime: '2026-12-26T16:00:00Z', endTime: '2027-01-01T16:00:00Z', auditStatus: 'APPROVED', deliveryStatus: 'ACTIVE' },
+  }));
+  assert.ok(details.includes('¥0.001'), 'A sub-cent charge must remain visible in ad details');
+  assert.ok(details.includes('2026-12-27 00:00:00'), 'Ad times must use the business timezone');
+  console.log('Passed route, role, session and ad creation/editing checks.');
 } finally {
   await server.close();
 }

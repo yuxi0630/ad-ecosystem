@@ -1,0 +1,55 @@
+.advertiser-products-table { --name-width: 34%; --information-width: 18%; min-width: 760px; }
+.advertiser-products-table th:nth-child(3) { width: 22%; }
+.advertiser-products-table th:last-child { width: 26%; }
+.advertiser-products-table :is(th, td):not(:first-child) { text-align: center; }
+.advertiser-product { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.advertiser-product > div { min-width: 0; }
+.advertiser-product-image {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #f4f6fa;
+  color: var(--muted);
+  font-size: 11px;
+}
+.advertiser-product-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #f4f6fa; }
+.advertiser-product-image img[hidden] { display: none; }
+
+.ad-editor-dialog {
+  width: min(620px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 24px 80px #1828424d;
+}
+.ad-editor-dialog::backdrop { background: #15233e85; }
+.ad-editor-dialog form { display: flex; flex-direction: column; max-width: none; max-height: calc(100dvh - 26px); margin: 0; }
+.ad-editor-heading, .ad-editor-footer { display: flex; flex: 0 0 auto; gap: 10px; padding: 15px 20px; background: #fff; }
+.ad-editor-heading { align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+.ad-editor-heading h2 { margin: 0; font-size: 20px; }
+.ad-editor-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 15px 20px; }
+.ad-editor-body label { margin: 0 0 11px; font-size: 14px; font-weight: 570; }
+.ad-editor-body :is(input, select, textarea) { border-radius: 7px; padding: 8px 10px; font-weight: 400; }
+.ad-editor-body textarea { min-height: 90px; }
+.ad-editor-body .ad-editor-product { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+.ad-editor-product strong { color: var(--text); font-weight: 600; }
+.ad-editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ad-editor-billing { grid-template-columns: 1.3fr 1fr 1fr; }
+.ad-editor-footer { justify-content: flex-end; border-top: 1px solid var(--border); }
+.ad-editor-footer button { min-height: 39px; border-radius: 7px; }
+.ad-editor-body .error { margin: 10px 0 0; }
+@media (max-width: 420px) {
+  .ad-editor-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ad-editor-heading, .ad-editor-body, .ad-editor-footer { padding-inline: 16px; }
+}

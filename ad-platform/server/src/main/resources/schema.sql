@@ -77,6 +77,11 @@ CREATE TABLE IF NOT EXISTS site_products (
     version TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (site_id,product_id)
 );
+ALTER TABLE site_products ADD COLUMN IF NOT EXISTS name VARCHAR(160);
+ALTER TABLE site_products ADD COLUMN IF NOT EXISTS description VARCHAR(6000);
+ALTER TABLE site_products ADD COLUMN IF NOT EXISTS image_url VARCHAR(1000);
+ALTER TABLE site_products ADD COLUMN IF NOT EXISTS bound_at TIMESTAMPTZ;
+
 CREATE TABLE IF NOT EXISTS ads (
     id BIGSERIAL PRIMARY KEY,
     advertiser_id BIGINT NOT NULL REFERENCES members(id),
@@ -103,6 +108,10 @@ CREATE TABLE IF NOT EXISTS ads (
     FOREIGN KEY (site_id,product_id) REFERENCES site_products(site_id,product_id)
 );
 CREATE INDEX IF NOT EXISTS ads_owner_idx ON ads(advertiser_id,id DESC);
+-- Preserve the binding of products promoted before platform-side product binding was introduced.
+UPDATE site_products p SET bound_at=now() WHERE p.bound_at IS NULL AND EXISTS (
+    SELECT 1 FROM ads a WHERE a.site_id=p.site_id AND a.product_id=p.product_id
+);
 ALTER TABLE ads DROP CONSTRAINT IF EXISTS ads_audit_status_check, ADD CONSTRAINT ads_audit_status_check
     CHECK(audit_status IN ('DRAFT','PENDING','APPROVED','REJECTED','WITHDRAWN','DELETED'));
 CREATE INDEX IF NOT EXISTS ads_delivery_idx ON ads(site_id,product_id) WHERE audit_status='APPROVED' AND delivery_status='ACTIVE';
@@ -128,6 +137,13 @@ CREATE TABLE IF NOT EXISTS cookie_identity_mapping (
     PRIMARY KEY(site_id,local_visitor_id)
 );
 CREATE INDEX IF NOT EXISTS cookie_mapping_visitor_idx ON cookie_identity_mapping(platform_visitor_id);
+CREATE TABLE IF NOT EXISTS site_visitor_consents (
+    site_id UUID NOT NULL REFERENCES site_credentials(site_id),
+    local_visitor_id UUID NOT NULL,
+    allowed BOOLEAN NOT NULL,
+    version BIGINT NOT NULL CHECK(version>0),
+    PRIMARY KEY(site_id,local_visitor_id)
+);
 CREATE TABLE IF NOT EXISTS verified_account_contacts (
     site_id UUID NOT NULL REFERENCES site_credentials(site_id),
     account_subject UUID NOT NULL,
@@ -149,6 +165,8 @@ CREATE TABLE IF NOT EXISTS registered_account_contacts (
     UNIQUE(site_id,channel,contact_key)
 );
 CREATE INDEX IF NOT EXISTS registered_contacts_matching_idx ON registered_account_contacts(channel,contact_key);
+ALTER TABLE registered_account_contacts ADD COLUMN IF NOT EXISTS advertising_allowed BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE registered_account_contacts ADD COLUMN IF NOT EXISTS consent_version BIGINT NOT NULL DEFAULT 1;
 CREATE TABLE IF NOT EXISTS cookie_sync_tickets (
     ticket UUID PRIMARY KEY,
     site_id UUID NOT NULL REFERENCES site_credentials(site_id),
@@ -290,3 +308,10 @@ CREATE TABLE IF NOT EXISTS publisher_registration_consents (
 );
 
 ALTER TABLE publisher_registration_requests ADD COLUMN IF NOT EXISTS role VARCHAR(16) NOT NULL DEFAULT 'PUBLISHER' CHECK(role IN ('PUBLISHER','ADVERTISER'));
+ALTER TABLE publisher_registration_consents ADD COLUMN IF NOT EXISTS token_ciphertext TEXT;
+CREATE TABLE IF NOT EXISTS credential_push_jobs (
+    member_id BIGINT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+    api_key VARCHAR(100) NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

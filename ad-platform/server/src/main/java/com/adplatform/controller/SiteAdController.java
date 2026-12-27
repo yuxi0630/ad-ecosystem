@@ -44,11 +44,4 @@ public class SiteAdController {
         return site;
     }
 
-    @PutMapping("/products")
-    public ApiResult<?> catalog(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        var verified = requests.read(request, response, CatalogProduct.class);
-        ads.catalog(verified.site(), verified.input());
-        return ApiResult.success(null);
-    }
 }
-

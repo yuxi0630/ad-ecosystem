@@ -1,9 +1,11 @@
+import { createEventQueue } from './event-queue.js';
+
 export function createTracking(request) {
-  const send = (path, body) => request(path, { method: 'POST', body });
+  const queue = createEventQueue(request);
   const event = deliveryId => ({ deliveryId, eventId: crypto.randomUUID(), timestamp: new Date().toISOString() });
 
   return {
-    trackImpression(element, deliveryId) {
+    trackImpression(element, deliveryId, onQueued) {
       // Prepare before navigation so the first click can use a keepalive request.
       request('/auth/csrf').catch(() => {});
       if (!('IntersectionObserver' in window)) return () => {};
@@ -23,7 +25,8 @@ export function createTracking(request) {
         if (timer) return;
         timer = setTimeout(() => {
           cleanup();
-          send('/events/impression', event(deliveryId)).catch(() => {});
+          void queue.enqueue('impression', event(deliveryId));
+          onQueued?.();
         }, 1000);
       };
       const observer = new IntersectionObserver(entries => {
@@ -43,7 +46,7 @@ export function createTracking(request) {
       return cleanup;
     },
     trackClick(deliveryId) {
-      return request('/events/click', { method: 'POST', body: event(deliveryId), keepalive: true }).catch(() => {});
+      return queue.enqueue('click', event(deliveryId));
     },
   };
 }

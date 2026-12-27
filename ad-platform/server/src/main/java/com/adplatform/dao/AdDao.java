@@ -1,6 +1,7 @@
 package com.adplatform.dao;
 
 import com.adplatform.dto.AdRequests.*;
+import com.adplatform.dto.ProductRequests.*;
 import com.adplatform.dto.AdminAd;
 import com.adplatform.model.Ad;
 import java.sql.Array;
@@ -30,13 +31,13 @@ public class AdDao {
 
     public List<AdminAd> adminList() {
         return db.query("""
-            SELECT a.*, m.website_name AS applicant_website, account.username AS advertiser_username
+            SELECT a.*, m.website_name AS applicant_website, m.website_url AS applicant_website_url, account.username AS advertiser_username
             FROM ads a
             JOIN members m ON m.id = a.advertiser_id
             JOIN accounts account ON account.id = m.account_id
             WHERE a.audit_status NOT IN ('WITHDRAWN', 'DELETED')
             ORDER BY a.id DESC
-            """, (rs, row) -> new AdminAd(ROW.mapRow(rs, row), rs.getString("applicant_website"),
+            """, (rs, row) -> new AdminAd(ROW.mapRow(rs, row), rs.getString("applicant_website"), rs.getString("applicant_website_url"),
                 rs.getString("advertiser_username"), rs.getObject("submission_id") != null));
     }
 
@@ -56,38 +57,14 @@ public class AdDao {
             .stream().findFirst().orElse(null);
     }
 
-    public Ad submitted(UUID site, UUID request) {
-        return db.query("SELECT * FROM ads WHERE site_id=? AND submission_id=?", ROW, site, request)
-            .stream().findFirst().orElse(null);
-    }
-
-    public CatalogProduct product(UUID site, long product) {
-        return db.query("SELECT * FROM site_products WHERE site_id=? AND product_id=?", (rs, row) -> {
-            var tags = rs.getArray("tags");
-            try {
-                return new CatalogProduct(rs.getLong("product_id"), rs.getString("category"),
-                    List.of((String[]) tags.getArray()), rs.getString("target_url"), rs.getBoolean("promotable"),
-                    rs.getObject("version", OffsetDateTime.class));
-            } finally { tags.free(); }
-        }, site, product).stream().findFirst().orElse(null);
-    }
-
-    public void catalog(UUID site, CatalogProduct product) {
-        db.update("""
-            INSERT INTO site_products(site_id,product_id,category,tags,target_url,promotable,version)
-            VALUES (?,?,?,?,?,?,?) ON CONFLICT(site_id,product_id) DO UPDATE
-            SET category=excluded.category,tags=excluded.tags,target_url=excluded.target_url,
-                promotable=excluded.promotable,version=excluded.version
-            WHERE site_products.version < excluded.version
-            """, site, product.productId(), product.category(), product.tags().toArray(String[]::new),
-                 product.targetUrl(), product.promotable(), product.version());
+    public void pauseUnavailableProduct(UUID site, long productId) {
         db.update("""
             UPDATE ads SET delivery_status='PAUSED'
             WHERE site_id=? AND product_id=? AND delivery_status='ACTIVE' AND EXISTS (
                 SELECT 1 FROM site_products p WHERE p.site_id=ads.site_id AND p.product_id=ads.product_id
                 AND NOT p.promotable
             )
-            """, site, product.productId());
+            """, site, productId);
     }
 
     public long insert(long member, UUID site, UUID submission, Creative creative, CatalogProduct product, String state) {
@@ -132,4 +109,3 @@ public class AdDao {
         db.update("UPDATE ads SET delivery_status=? WHERE id=?", status, id);
     }
 }
-

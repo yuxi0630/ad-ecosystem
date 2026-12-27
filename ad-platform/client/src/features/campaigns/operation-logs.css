@@ -1,0 +1,23 @@
+.log-filters { max-width: none; padding: 18px; }
+.log-filter-main, .log-filter-secondary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 14px 16px; }
+.log-filter-secondary { margin-top: 14px; }
+.log-filters label { min-width: 0; margin: 0; font-size: 13px; font-weight: 400; }
+.log-filters :is(input, select) { min-height: 36px; height: 36px; font-size: 13px; border-radius: 4px; }
+.log-filter-actions { display: flex; gap: 8px; }
+.log-filter-actions button { flex: 1; min-height: 36px; padding-inline: 12px; font-size: 13px; border-radius: 4px; }
+.log-technical { margin-top: 16px; border-top: 1px solid #e4e8ee; padding-top: 12px; }
+.log-technical h3 { margin: 0; font-size: 14px; font-weight: 600; color: #3b485a; }
+.log-technical .detail-fields { margin-top: 12px; }
+.business-table--logs { --name-width: 35%; --information-width: 33%; --status-width: 16%; --operations-width: 16%; min-width: 0; }
+.business-table--logs :is(th, td) { padding: 9px 12px; font-size: 13px; }
+.business-table--logs td strong { font-weight: 500; }
+.business-table--logs td small, .business-table--logs :is(.badge, button) { font-size: 12px; }
+@media (max-width: 800px) {
+  .log-filter-main, .log-filter-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .business-table--logs :is(th, td) { padding-inline: 7px; }
+}
+@media (max-width: 480px) {
+  .log-filter-main, .log-filter-secondary { grid-template-columns: minmax(0, 1fr); }
+}

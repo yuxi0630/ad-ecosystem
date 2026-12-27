@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class InterestController {
     record Browse(@NotNull UUID eventId, @NotNull UUID visitorId, @Positive long productId,
-                  @NotNull OffsetDateTime timestamp, UUID accountSubject) {}
+                  @NotNull OffsetDateTime timestamp, UUID accountSubject, @PositiveOrZero long consentVersion, @PositiveOrZero long accountConsentVersion) {}
     private final InterestService interests;
     private final SiteRequest requests;
     public InterestController(InterestService interests, SiteRequest requests) {
@@ -25,7 +25,7 @@ public class InterestController {
         var verified = requests.read(request, response, Browse.class);
         var input = verified.input();
         interests.record(verified.site(), input.eventId(), input.visitorId(), input.productId(),
-            input.timestamp(), input.accountSubject());
+            input.timestamp(), input.accountSubject(), input.consentVersion(), input.accountConsentVersion());
         return ApiResult.success(null);
     }
 

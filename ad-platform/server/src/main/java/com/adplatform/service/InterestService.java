@@ -20,20 +20,20 @@ public class InterestService {
     private static final Logger LOG = LoggerFactory.getLogger(InterestService.class);
     private final InterestDao interests;
     private final IdentityDao identities;
-    private final AdDao ads;
+    private final ProductCatalogDao products;
     private final ObjectMapper json;
     private final OperationLogService audit;
     private final double halfLife;
     private final int window;
 
-    public InterestService(InterestDao interests, IdentityDao identities, AdDao ads, ObjectMapper json,
+    public InterestService(InterestDao interests, IdentityDao identities, ProductCatalogDao products, ObjectMapper json,
                            OperationLogService audit,
                            @Value("${app.recommendation.half-life-days:2}") double halfLife,
                            @Value("${app.recommendation.window-days:30}") int window) {
         if (!Double.isFinite(halfLife) || halfLife <= 0 || window < 1) throw new IllegalArgumentException("Invalid interest settings");
         this.interests = interests;
         this.identities = identities;
-        this.ads = ads;
+        this.products = products;
         this.json = json;
         this.audit = audit;
         this.halfLife = halfLife;
@@ -41,16 +41,19 @@ public class InterestService {
     }
 
     @Transactional
-    public void record(SignedSite site, UUID eventId, UUID visitor, long productId, OffsetDateTime time, UUID account) {
+    public void record(SignedSite site, UUID eventId, UUID visitor, long productId, OffsetDateTime time, UUID account, long consentVersion, long accountConsentVersion) {
         if (!site.memberType().equals("ADVERTISER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "站点类型无效");
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         if (time.isAfter(now.plusMinutes(5)) || time.isBefore(now.minusDays(window))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "浏览事件已过期或时间无效");
         }
-        var id = identities.resolve(site.siteId(), visitor);
-        if (id == null || !identities.lockAuthorized(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "未建立已授权的访客关联");
+        boolean cookieAllowed = identities.lockConsented(site.siteId(), visitor, consentVersion);
+        boolean accountAllowed = identities.lockAccountConsented(site.siteId(), account, accountConsentVersion);
+        if ((account != null && !accountAllowed) || (!cookieAllowed && !accountAllowed)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "未获得个性化授权");
         }
+        var id = cookieAllowed ? identities.resolve(site.siteId(), visitor) : null;
+        if (id != null && !identities.lockAuthorized(id)) id = null;
         UUID accountProfile = account == null ? null : AccountContactService.accountProfile(site, account);
         if (accountProfile != null) {
             identities.ensureProfile(accountProfile);
@@ -58,13 +61,16 @@ public class InterestService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "账号兴趣档案不可用");
             }
         }
-        var product = ads.product(site.siteId(), productId);
+        // Logged-in browsing can use the account profile even when Cookie Sync is unavailable.
+        if (id == null) id = accountProfile;
+        if (id == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "未建立已授权的访客关联");
+        var product = products.product(site.siteId(), productId);
         if (product == null || !product.promotable()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不可采集");
         var browse = new BrowseEvent(site.siteId(), productId, product.category(), product.tags(), time);
         boolean created = interests.insert(eventId, id, accountProfile, browse);
         if (created) {
             persist(id, profile(id, now).weights());
-            if (accountProfile != null) persist(accountProfile, profile(accountProfile, now).weights());
+            if (accountProfile != null && !accountProfile.equals(id)) persist(accountProfile, profile(accountProfile, now).weights());
         }
         LOG.info("browse event={} result={}", eventId, created ? "stored" : "duplicate");
     }
@@ -124,4 +130,3 @@ public class InterestService {
         LOG.debug("interest profile updated categoryCount={} tagCount={}", weights.categories().size(), weights.tags().size());
     }
 }
-

@@ -28,7 +28,7 @@ public class AccountContactService {
     }
 
     @Transactional
-    public void register(SignedSite site, UUID account, String channel, String recipient) {
+    public void register(SignedSite site, UUID account, String channel, String recipient, boolean authorized, long version) {
         String value = recipient.strip();
         if ("email".equals(channel)) {
             value = value.toLowerCase(Locale.ROOT);
@@ -42,7 +42,8 @@ public class AccountContactService {
             profile = accountProfile(site, account);
             identities.ensureProfile(profile);
         }
-        contacts.register(site.siteId(), account, channel, key, profile);
+        boolean changed = contacts.register(site.siteId(), account, channel, key, profile, authorized, version);
+        if (changed && !authorized && profile != null) identities.clearAccount(profile);
     }
 
     static UUID accountProfile(SignedSite site, UUID account) {

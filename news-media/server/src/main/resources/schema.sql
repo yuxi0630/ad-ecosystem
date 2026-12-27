@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS users (
     ad_subject UUID NOT NULL DEFAULT gen_random_uuid()
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(40);
+CREATE TABLE IF NOT EXISTS article_likes (
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    article_id BIGINT NOT NULL REFERENCES articles(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY(user_id,article_id)
+);
+CREATE INDEX IF NOT EXISTS article_likes_article_idx ON article_likes(article_id);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS login_enabled BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_channel VARCHAR(5) CHECK (registration_channel IN ('email','phone'));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_recipient VARCHAR(254);
@@ -111,3 +118,30 @@ CREATE TABLE IF NOT EXISTS media_registration_consents (
  request_id UUID PRIMARY KEY,connection_token VARCHAR(36) NOT NULL,
  administrator_id BIGINT NOT NULL REFERENCES users(id),authorized_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE media_registration_consents ADD COLUMN IF NOT EXISTS credential_version TIMESTAMPTZ;
+
+-- Consent version zero denotes the former automatic opt-in; ask for an explicit choice after upgrade.
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS consent_version BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS reported_version BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS consent_account UUID;
+
+CREATE TABLE IF NOT EXISTS ad_event_outbox (
+    event_id UUID PRIMARY KEY,
+    delivery_id UUID NOT NULL,
+    viewer UUID NOT NULL,
+    kind VARCHAR(10) NOT NULL CHECK(kind IN ('impression','click')),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    status VARCHAR(8) NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','SENT','REJECTED')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ad_event_outbox_pending_idx ON ad_event_outbox(next_attempt) WHERE status='PENDING';
+
+UPDATE visitors SET consent='denied',consent_version=1,synced=false WHERE pending_revoke AND consent_version=0;
+CREATE INDEX IF NOT EXISTS visitors_consent_pending_idx ON visitors(pending_revoke DESC,id) WHERE consent_version>reported_version;
+
+-- Registered users keep the existing default authorization; new registrations must explicitly submit the checkbox.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_allowed BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_version BIGINT NOT NULL DEFAULT 1;

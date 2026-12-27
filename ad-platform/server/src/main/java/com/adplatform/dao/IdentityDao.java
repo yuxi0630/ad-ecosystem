@@ -11,6 +11,47 @@ public class IdentityDao {
     private final JdbcTemplate db;
     public IdentityDao(JdbcTemplate db) { this.db = db; }
 
+    public boolean lockConsented(UUID site, UUID visitor) {
+        if (visitor == null) return false;
+        return db.query("SELECT allowed FROM site_visitor_consents WHERE site_id=? AND local_visitor_id=? FOR UPDATE",
+            (rs,row) -> rs.getBoolean(1), site, visitor).stream().findFirst().orElse(false);
+    }
+
+    public boolean lockConsented(UUID site, UUID visitor, long version) {
+        if (visitor == null || version <= 0) return false;
+        return db.query("SELECT allowed AND version=? FROM site_visitor_consents WHERE site_id=? AND local_visitor_id=? FOR UPDATE",
+            (rs,row) -> rs.getBoolean(1), version, site, visitor).stream().findFirst().orElse(false);
+    }
+
+    public boolean lockAccountConsented(UUID site, UUID account, long version) {
+        if (account == null || version <= 0) return false;
+        return db.query("""
+            SELECT advertising_allowed AND consent_version=? FROM registered_account_contacts
+            WHERE site_id=? AND account_subject=? FOR UPDATE
+            """,(rs,row)->rs.getBoolean(1),version,site,account).stream().findFirst().orElse(false);
+    }
+
+    public boolean consent(UUID site, UUID visitor, boolean allowed, long version) {
+        return db.update("""
+            INSERT INTO site_visitor_consents(site_id,local_visitor_id,allowed,version) VALUES (?,?,?,?)
+            ON CONFLICT(site_id,local_visitor_id) DO UPDATE SET allowed=excluded.allowed,version=excluded.version
+            WHERE site_visitor_consents.version<excluded.version
+            """, site, visitor, allowed, version) == 1;
+    }
+
+    public void denyConsent(UUID site, UUID visitor) {
+        db.update("UPDATE site_visitor_consents SET allowed=false WHERE site_id=? AND local_visitor_id=?", site, visitor);
+    }
+
+    public void clearAccount(UUID profile) {
+        // Remove account-linked events from both account and browser histories.
+        db.update("""
+            DELETE FROM user_interest_profiles WHERE visitor_id=? OR visitor_id IN
+                (SELECT platform_visitor_id FROM browse_events WHERE account_profile_id=?)
+            """, profile, profile);
+        db.update("DELETE FROM browse_events WHERE platform_visitor_id=? OR account_profile_id=?", profile, profile);
+    }
+
     public void start(SyncTicket ticket) {
         db.update("DELETE FROM cookie_sync_tickets WHERE expires_at < now()");
         db.update("""
@@ -78,6 +119,15 @@ public class IdentityDao {
         UUID id = resolve(site, localVisitor);
         if (id == null) return;
         db.update("UPDATE platform_visitors SET authorized=false WHERE id=?", id);
+        db.update("""
+            DELETE FROM user_interest_profiles WHERE visitor_id=? OR visitor_id IN
+                (SELECT account_profile_id FROM browse_events WHERE platform_visitor_id=?)
+            """, id, id);
+        // Cookie refusal removes browser linkage without erasing separately authorized account history.
+        db.update("""
+            UPDATE browse_events SET platform_visitor_id=account_profile_id
+            WHERE platform_visitor_id=? AND account_profile_id IS NOT NULL
+            """, id);
         db.update("DELETE FROM browse_events WHERE platform_visitor_id=?", id);
         db.update("DELETE FROM user_interest_profiles WHERE visitor_id=?", id);
         db.update("DELETE FROM cookie_identity_mapping WHERE platform_visitor_id=?", id);

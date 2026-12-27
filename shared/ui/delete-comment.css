@@ -1,0 +1,6 @@
+.comment-removal { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; font-size: 12px; color: #93949a; }
+.comment-removal button { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 3px 0; border: 0; border-radius: 0; background: transparent; color: #858791; font-size: 12px; cursor: pointer; }
+.comment-removal button:hover { background: transparent; color: #b34444; }
+.comment-removal .comment-trash { width: 28px; }
+.comment-removal [role="alert"] { padding: 0; margin: 0; border: 0; background: transparent; color: #b34444; }
+.discussion-meta > .comment-removal, .reader-comment-heading > .comment-removal { margin: 0 0 0 auto; align-self: center; flex-shrink: 0; }

@@ -61,10 +61,15 @@ public class RecommendationService {
         var slot = dao.slot(site.siteId(), slotCode);
         if (slot == null) return null;
         var now = OffsetDateTime.now();
-        UUID visitor = identities.resolve(site.siteId(), localVisitor);
-        UUID linked = visitor == null ? null : contacts.linkedProfile(site.siteId(), accountSubject);
-        var profile = interests.profile(linked == null ? visitor : linked, now);
-        if (linked != null && profile.history().isEmpty()) profile = interests.profile(visitor, now);
+        boolean consented = identities.lockConsented(site.siteId(), localVisitor);
+        UUID visitor = consented ? identities.resolve(site.siteId(), localVisitor) : null;
+        UUID linked = accountSubject == null ? null : contacts.linkedProfile(site.siteId(), accountSubject);
+        UUID profileId = linked == null ? visitor : linked;
+        var profile = interests.profile(profileId, now);
+        if (linked != null && profile.history().isEmpty()) {
+            profileId = visitor;
+            profile = interests.profile(visitor, now);
+        }
         var history = profile.history().stream()
             .map(event -> new WeightedBrowse(event, Set.copyOf(event.tags()), interests.browseWeight(event, now)))
             .toList();
@@ -113,7 +118,7 @@ public class RecommendationService {
             (System.nanoTime()-started)/1_000_000);
         if (ad == null) return null;
         UUID delivery = UUID.randomUUID();
-        dao.delivered(delivery, ad, slot, visitor, share);
+        dao.delivered(delivery, ad, slot, profileId, share);
         LOG.info("ad delivery={} ad={} slot={}", delivery, ad.id(), slot.id());
         return new Match(delivery, ad.id(), ad.title(), ad.description(), ad.imageUrl(), ad.targetUrl(), slot.code(), slot.size());
     }

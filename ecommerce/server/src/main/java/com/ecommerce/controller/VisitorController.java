@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Duration;
+import java.security.Principal;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
@@ -15,32 +16,47 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/identity")
 public class VisitorController {
     public static final String COOKIE = "ECOMMERCE_VISITOR";
-    public record Preference(@Pattern(regexp = "granted") String choice, @NotBlank @Size(max = 2048) String returnPath) {}
-    public record Consent(String choice, String syncUrl, boolean needsSync) {}
+    public record Preference(@NotNull @Pattern(regexp = "granted|denied") String choice, @NotBlank @Size(max = 2048) String returnPath) {}
+    public record Consent(String choice, String syncUrl, boolean needsSync, boolean synced, boolean pending, long version, boolean accountAllowed, long accountVersion, boolean accountPending, boolean connectionReady) {}
     private final VisitorService service;
+    private final com.ecommerce.dao.UserDao users;
     private final boolean secure;
 
-    public VisitorController(VisitorService service, @Value("${ECOMMERCE_COOKIE_SECURE:false}") boolean secure) {
+    public VisitorController(VisitorService service, com.ecommerce.dao.UserDao users, @Value("${ECOMMERCE_COOKIE_SECURE:false}") boolean secure) {
         this.service = service;
+        this.users = users;
         this.secure = secure;
     }
 
     @GetMapping("/consent")
-    public ApiResult<Consent> read(@CookieValue(name = COOKIE, required = false) String cookie) {
-        var preference = service.preference(cookieId(cookie));
-        return ApiResult.success(new Consent(preference.consent(), null, preference.needsSync()));
+    public ApiResult<Consent> read(@CookieValue(name = COOKIE, required = false) String cookie, Principal principal, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        UUID id = cookieId(cookie);
+        if (id == null) id = UUID.randomUUID();
+        service.ensureVisitor(id);
+        var visitor = ResponseCookie.from(COOKIE,id.toString()).path("/api").sameSite("Lax")
+            .httpOnly(true).secure(secure).maxAge(Duration.ofDays(30)).build();
+        response.addHeader(HttpHeaders.SET_COOKIE,visitor.toString());
+        var preference = service.preference(id);
+        var authorization = users.advertisingAuthorization(principal == null ? null : principal.getName());
+        return ApiResult.success(new Consent(preference.consent(), null, principal == null && preference.needsSync(), preference.synced(), preference.pending(), preference.version(), authorization.allowed(), authorization.version(), authorization.pending(), service.connectionReady()));
     }
 
     @PostMapping("/consent")
     public ApiResult<Consent> update(@CookieValue(name = COOKIE, required = false) String cookie,
-                                     @Valid @RequestBody Preference preference, HttpServletResponse response) {
+                                     @Valid @RequestBody Preference preference, HttpServletResponse response, Principal principal) {
+        response.setHeader("Cache-Control", "no-store");
         UUID id = cookieId(cookie);
-        if ("unset".equals(service.preference(id).consent())) id = UUID.randomUUID();
-        String url = service.start(id, preference.returnPath());
+        if (id == null) id = UUID.randomUUID();
+        UUID account = null;
+        service.choose(id, preference.choice(), account);
+        String url = "granted".equals(preference.choice()) && principal == null ? service.start(id, preference.returnPath()) : null;
         var visitor = ResponseCookie.from(COOKIE, id.toString()).path("/api").sameSite("Lax")
             .httpOnly(true).secure(secure).maxAge(Duration.ofDays(30)).build();
         response.addHeader(HttpHeaders.SET_COOKIE, visitor.toString());
-        return ApiResult.success(new Consent(service.preference(id).consent(), url, false));
+        var saved = service.preference(id);
+        var authorization = users.advertisingAuthorization(principal == null ? null : principal.getName());
+        return ApiResult.success(new Consent(saved.consent(), url, principal == null && saved.needsSync(), saved.synced(), saved.pending(), saved.version(), authorization.allowed(), authorization.version(), authorization.pending(), service.connectionReady()));
     }
 
     @GetMapping("/callback")

@@ -65,7 +65,6 @@ export default function MerchantAuthorization() {
                 <li>上报广告曝光和点击</li>
               </ul> : <ul>
                 <li>同步商城商品</li>
-                <li>提交商品广告并查询审核结果</li>
                 <li>上报商品浏览行为</li>
               </ul>}
             </div>
