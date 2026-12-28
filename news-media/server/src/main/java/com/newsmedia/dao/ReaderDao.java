@@ -56,6 +56,24 @@ public class ReaderDao {
                 rs.getObject("ad_subject", UUID.class)), username).stream().findFirst().orElse(null);
     }
 
+    public List<PendingContact> pendingContactsForTarget(String target) {
+        return db.query(PENDING_CONTACTS.replace("AND NOT registration_contact_published", "AND (NOT registration_contact_published OR registration_contact_target IS DISTINCT FROM ?)") + " ORDER BY id LIMIT 20", CONTACT,target);
+    }
+
+    public PendingContact pendingContactForTarget(String username,String target) {
+        return db.query(PENDING_CONTACTS.replace("AND NOT registration_contact_published", "AND (NOT registration_contact_published OR registration_contact_target IS DISTINCT FROM ?)") + " AND username=?",CONTACT,target,username).stream().findFirst().orElse(null);
+    }
+
+    public void markContactPublishedToTarget(UUID subject,long version,String target) {
+        db.update("UPDATE users SET registration_contact_published=true,registration_contact_target=? WHERE ad_subject=? AND advertising_version=?",target,subject,version);
+    }
+
+    public AdAuthorization advertisingAuthorizationForTarget(String username,String target) {
+        if(username==null) return new AdAuthorization(false,0,false);
+        return db.query("SELECT advertising_allowed,advertising_version,(NOT registration_contact_published OR registration_contact_target IS DISTINCT FROM ?) FROM users WHERE username=? AND login_enabled",
+            (rs,row)->new AdAuthorization(rs.getBoolean(1),rs.getLong(2),rs.getBoolean(3)),target,username).stream().findFirst().orElse(new AdAuthorization(false,0,false));
+    }
+
     public List<PendingContact> pendingContacts() {
         return db.query(PENDING_CONTACTS + " ORDER BY id LIMIT 20", CONTACT);
     }

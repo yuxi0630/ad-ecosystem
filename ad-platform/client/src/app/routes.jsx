@@ -5,7 +5,8 @@ import ReportsPage from "../features/reporting/ReportsPage.jsx";
 import SettlementsPage from "../features/reporting/SettlementsPage.jsx";
 import AdsPage from "../features/campaigns/AdsPage.jsx";
 import ProductsPage from "../features/campaigns/ProductsPage.jsx";
-import { Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
+import { loginDestination } from '../authDestination.js';
 import { useAuth } from "../hooks/useAuth.js";
 import { roleHome } from "../constants.js";
 import ProtectedRoute from "./ProtectedRoute.jsx";
@@ -21,8 +22,9 @@ import MemberList from "../features/members/MemberList.jsx";
 import MemberPage from "../features/members/MemberPage.jsx";
 function PublicRoute() {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <p className="empty">正在检查登录状态…</p>;
-  return user ? <Navigate replace to={roleHome[user.role]} /> : <Outlet />;
+  return user ? <Navigate replace to={loginDestination(location.state?.from, user.role)} /> : <Outlet />;
 }
 function Home() {
   const { user } = useAuth();

@@ -21,6 +21,9 @@ public class MvcInterceptors implements WebMvcConfigurer {
     private final RequestMatcherDelegatingAuthorizationManager permissions =
         RequestMatcherDelegatingAuthorizationManager.builder()
             .requestMatchers(paths(HttpMethod.PUT, "/api/account/password")).authenticated()
+            .requestMatchers(paths(HttpMethod.GET, "/api/ad-positions")).authenticated()
+            .requestMatchers(paths(HttpMethod.PUT, "/api/ad-positions/*")).authenticated()
+            .requestMatchers(paths(HttpMethod.POST, "/api/publisher-authorization/positions")).permitAll()
             .requestMatchers(paths(HttpMethod.GET, "/api/ad-platform/authorization")).permitAll()
             .requestMatchers(paths(HttpMethod.GET, "/api/publisher-authorization")).permitAll()
             .requestMatchers(paths(HttpMethod.POST, "/api/publisher-authorization/exchange", "/api/publisher-authorization/credentials")).permitAll()

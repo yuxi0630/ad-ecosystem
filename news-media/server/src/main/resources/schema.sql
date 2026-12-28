@@ -145,3 +145,42 @@ CREATE INDEX IF NOT EXISTS visitors_consent_pending_idx ON visitors(pending_revo
 -- Registered users keep the existing default authorization; new registrations must explicitly submit the checkbox.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_allowed BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_version BIGINT NOT NULL DEFAULT 1;
+
+-- Page positions are owned by the media, independently of platform ad slots.
+ALTER TABLE media_registration_consents ADD COLUMN IF NOT EXISTS positions_allowed BOOLEAN NOT NULL DEFAULT true;
+CREATE TABLE IF NOT EXISTS media_position_mounts(code VARCHAR(64) PRIMARY KEY,name VARCHAR(100) NOT NULL,format VARCHAR(12) NOT NULL);
+CREATE TABLE IF NOT EXISTS media_position_catalog(id INTEGER PRIMARY KEY CHECK(id=1),version BIGINT NOT NULL DEFAULT 1);
+INSERT INTO media_position_catalog(id) VALUES(1) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS media_ad_positions(
+ code VARCHAR(64) PRIMARY KEY,name VARCHAR(100) NOT NULL,mount_point VARCHAR(64) NOT NULL UNIQUE REFERENCES media_position_mounts(code),
+ format VARCHAR(12) NOT NULL CHECK(format IN ('横幅','侧边栏','信息流')),size VARCHAR(20) NOT NULL,
+ status VARCHAR(12) NOT NULL CHECK(status IN ('ACTIVE','DISABLED'))
+);
+INSERT INTO media_position_mounts(code,name,format) VALUES('banner','顶部横幅','横幅') ON CONFLICT DO NOTHING;
+INSERT INTO media_ad_positions(code,name,mount_point,format,size,status) VALUES('banner','顶部横幅','banner','横幅','1200×240','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO media_position_mounts(code,name,format) VALUES('sidebar','侧栏广告','侧边栏') ON CONFLICT DO NOTHING;
+INSERT INTO media_ad_positions(code,name,mount_point,format,size,status) VALUES('sidebar','侧栏广告','sidebar','侧边栏','300×250','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO media_position_mounts(code,name,format) VALUES('feed','信息流广告','信息流') ON CONFLICT DO NOTHING;
+INSERT INTO media_ad_positions(code,name,mount_point,format,size,status) VALUES('feed','信息流广告','feed','信息流','600×300','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO media_position_mounts(code,name,format) VALUES('article-comments','评论区前（新闻详情）','信息流') ON CONFLICT DO NOTHING;
+INSERT INTO media_ad_positions(code,name,mount_point,format,size,status) VALUES('article-comments','评论区前（新闻详情）','article-comments','信息流','600×300','ACTIVE') ON CONFLICT DO NOTHING;
+
+-- Sizes are template presets, not editable operator configuration.
+ALTER TABLE media_position_mounts ADD COLUMN IF NOT EXISTS size VARCHAR(20);
+UPDATE media_position_mounts SET size=CASE code WHEN 'banner' THEN '1200×240' WHEN 'sidebar' THEN '300×250' WHEN 'feed' THEN '600×300' WHEN 'article-comments' THEN '600×300' ELSE size END;
+WITH restored AS (
+ UPDATE media_ad_positions p SET size=m.size FROM media_position_mounts m
+ WHERE p.mount_point=m.code AND m.size IS NOT NULL AND p.size IS DISTINCT FROM m.size RETURNING p.code
+)
+UPDATE media_position_catalog SET version=version+1 WHERE id=1 AND EXISTS(SELECT 1 FROM restored);
+
+-- Account identity publication is scoped to the current platform credential.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_contact_target VARCHAR(100);
+
+-- Persistent login lockout and password-change session revocation.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS security_version BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS login_attempts (
+ username VARCHAR(64) PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0 CHECK(failures>=0),
+ locked_until TIMESTAMPTZ,last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS login_attempts_expiry_idx ON login_attempts(last_attempt_at);

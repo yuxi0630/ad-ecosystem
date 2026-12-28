@@ -28,12 +28,12 @@ public class MediaAdController {
 
     @GetMapping("/ad")
     public ResponseEntity<ApiResult<?>> ad(HttpServletRequest request, @CookieValue(name = VisitorController.COOKIE, required = false) String cookie,
-                           @RequestParam UUID siteCode, @RequestParam String positionCode,
+                           @RequestParam UUID siteCode, @RequestParam String positionCode, @RequestParam long adSlotId,
                            @RequestParam(defaultValue = "") String contextCategory,
                            @RequestParam(required = false) java.util.List<Long> excludeAdIds, Principal principal) {
         var username = principal == null ? null : principal.getName();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResult.success(service.request(viewer(request.getSession(), true), VisitorController.cookieId(cookie),
-            username, siteCode, positionCode, contextCategory, excludeAdIds)));
+            username, siteCode, positionCode, adSlotId, contextCategory, excludeAdIds)));
     }
 
     @PostMapping("/events/impression")

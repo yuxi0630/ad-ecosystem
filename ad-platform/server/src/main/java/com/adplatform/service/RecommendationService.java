@@ -57,8 +57,20 @@ public class RecommendationService {
     @Transactional
     public Match request(SignedSite site, String slotCode, String context, UUID localVisitor, UUID accountSubject, Set<Long> excludeAdIds) {
         if (!site.memberType().equals("PUBLISHER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅媒体可请求广告");
-        long started = System.nanoTime();
         var slot = dao.slot(site.siteId(), slotCode);
+        return deliver(site,slot,localVisitor,accountSubject,excludeAdIds);
+    }
+
+    @Transactional
+    public Match requestById(SignedSite site,long adSlotId,String positionCode,String context,UUID localVisitor,UUID accountSubject,Set<Long> excludeAdIds) {
+        if (!site.memberType().equals("PUBLISHER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"仅媒体可请求广告");
+        var slot=dao.activeSlot(site.siteId(),adSlotId);
+        if(slot==null || !slot.code().equals(positionCode)) return null;
+        return deliver(site,slot,localVisitor,accountSubject,excludeAdIds);
+    }
+
+    private Match deliver(SignedSite site,AdSlot slot,UUID localVisitor,UUID accountSubject,Set<Long> excludeAdIds) {
+        long started = System.nanoTime();
         if (slot == null) return null;
         var now = OffsetDateTime.now();
         boolean consented = identities.lockConsented(site.siteId(), localVisitor);
@@ -66,11 +78,12 @@ public class RecommendationService {
         UUID linked = accountSubject == null ? null : contacts.linkedProfile(site.siteId(), accountSubject);
         UUID profileId = linked == null ? visitor : linked;
         var profile = interests.profile(profileId, now);
-        if (linked != null && profile.history().isEmpty()) {
+        if (linked != null && profile.history().stream().noneMatch(event -> !"FAVORITE".equals(event.eventType()) || event.active())) {
             profileId = visitor;
             profile = interests.profile(visitor, now);
         }
         var history = profile.history().stream()
+            .filter(event -> !"FAVORITE".equals(event.eventType()) || event.active())
             .map(event -> new WeightedBrowse(event, Set.copyOf(event.tags()), interests.browseWeight(event, now)))
             .toList();
         var eligible = dao.eligible(now, slot).stream().filter(ad -> !excludeAdIds.contains(ad.id())).toList();
@@ -106,7 +119,7 @@ public class RecommendationService {
         boolean fallback = recalled.isEmpty();
         Candidate ad;
         if (fallback) {
-            ad = eligible.isEmpty() ? null : randomAd(eligible);
+            ad = eligible.isEmpty() ? null : popularOrRandomAd(eligible);
         } else {
             double max = recalled.stream().mapToDouble(Ranked::commercial).max().orElse(0);
             var ranking = Comparator.comparingDouble((Ranked item) -> item.score(alpha, beta, gamma, max)).reversed()
@@ -125,6 +138,14 @@ public class RecommendationService {
 
     protected Candidate randomAd(List<Candidate> eligible) {
         return eligible.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(eligible.size()));
+    }
+
+    private Candidate popularOrRandomAd(List<Candidate> eligible) {
+        // Popularity uses observed engagement; ties and cold inventory stay randomized.
+        var ranking = Comparator.comparingLong(Candidate::clicks).thenComparingLong(Candidate::impressions);
+        var hottest = eligible.stream().max(ranking).orElseThrow();
+        if (hottest.clicks() == 0 && hottest.impressions() == 0) return randomAd(eligible);
+        return randomAd(eligible.stream().filter(ad -> ranking.compare(ad,hottest) == 0).toList());
     }
 
     static double jaccard(Set<String> a, Set<String> b) {

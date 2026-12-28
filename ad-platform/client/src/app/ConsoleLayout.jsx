@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth.js";
 import { labels, roleHome } from "../constants.js";
 import Icon from "../components/Icon.jsx";
@@ -26,6 +26,7 @@ const roleItems = {
 
 export default function ConsoleLayout() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const home = roleHome[user.role];
   const items = [
     { to: home, label: "工作台", icon: "dashboard", end: true },
@@ -44,6 +45,7 @@ export default function ConsoleLayout() {
     setError("");
     try {
       await logout();
+      navigate('/login', { replace: true, state: null });
     } catch (e) {
       setError(e.message);
     } finally {

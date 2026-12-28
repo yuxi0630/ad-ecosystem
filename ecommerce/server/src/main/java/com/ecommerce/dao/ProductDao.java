@@ -67,6 +67,10 @@ public class ProductDao {
             .stream().findFirst().orElse(null);
     }
 
+    public List<Product> favorites(long user) {
+        return db.query(SELECT + " JOIN product_favorites f ON f.product_id=p.id WHERE f.user_id=? AND f.active AND p.status<>'DELETED' ORDER BY f.saved_at DESC,p.id DESC", ROW, user);
+    }
+
     public Product own(long id, long merchant) {
         return db.query(SELECT + " WHERE p.id=? AND p.merchant_id=? AND p.status<>'DELETED'", ROW, id, merchant)
             .stream().findFirst().orElse(null);

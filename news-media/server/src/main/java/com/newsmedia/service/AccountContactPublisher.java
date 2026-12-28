@@ -24,8 +24,9 @@ public class AccountContactPublisher {
     public void publishFor(String username) {
         if (!platform.configured()) return;
         try {
-            var contact = users.pendingContact(username);
-            if (contact != null) publish(contact);
+            String target=platform.contactPublicationTarget();
+            var contact = users.pendingContactForTarget(username,target);
+            if (contact != null) publish(contact,target);
         } catch (DataAccessException exception) {
             LOG.warn("account contact publication deferred due to local database error");
         }
@@ -34,17 +35,20 @@ public class AccountContactPublisher {
     @Scheduled(fixedDelay = 5000)
     public void publishPending() {
         if (!platform.configured()) return;
-        for (var contact : users.pendingContacts()) {
-            if (!publish(contact)) break;
+        String target=platform.contactPublicationTarget();
+        for (var contact : users.pendingContactsForTarget(target)) {
+            if (!publish(contact,target)) break;
         }
     }
 
-    private boolean publish(PendingContact contact) {
+    private boolean publish(PendingContact contact,String target) {
         try {
+            if (!java.util.Objects.equals(target,platform.contactPublicationTarget())) return false;
             platform.call("POST", "/api/site/identity/account-contact", Map.of(
                 "accountSubject", contact.subject(), "channel", contact.channel(), "recipient", contact.recipient(),
                 "authorized", contact.allowed(), "consentVersion", contact.version()));
-            users.markContactPublished(contact.subject(), contact.version());
+            if (!java.util.Objects.equals(target,platform.contactPublicationTarget())) return false;
+            users.markContactPublishedToTarget(contact.subject(), contact.version(),target);
             return true;
         } catch (ResponseStatusException exception) {
             LOG.warn("account contact publication deferred status={}", exception.getStatusCode().value());

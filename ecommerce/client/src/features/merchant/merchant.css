@@ -63,9 +63,18 @@
 }
 .ops-account { display: flex; align-items: center; gap: 9px; color: #395143; font-weight: 550; }
 .ops-account b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #e4f0e7; color: #285e40; }
+.ops-security { max-width: 720px; padding: 24px 28px; }
+.ops-security-account { padding-bottom: 20px; border-bottom: 1px solid var(--ops-line); }
+.ops-security-account h2 { margin: 0 0 5px; font-size: 13px; font-weight: 500; color: var(--ops-muted); }
+.ops-security-account p { margin: 0; font-size: 15px; }
+.ops-security .password-change { border: 0; box-shadow: none; padding-bottom: 0; }
+.ops-security .password-change h2 { font-size: 16px; font-weight: 600; }
+.ops-security .password-change button { background: var(--ops-green); }
+.ops-security :is(input,select,textarea):is(:focus,:focus-visible) { border-color: var(--ops-green); outline: none; box-shadow: none; }
 .ops-content { max-width: 1500px; margin: 0 auto; padding: 28px clamp(20px, 3vw, 44px) 44px; }
 .ops-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 21px; }
 .ops-heading h1 { margin: 0; font-size: clamp(23px, 2.5vw, 30px); font-weight: 780; letter-spacing: -.035em; }
+.ops-heading-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 
 .ops button { border-radius: 7px; }
 .ops button:focus-visible, .ops a:focus-visible {
@@ -196,3 +205,4 @@
   .ops-actions button { min-height: 32px; }
   .ops-taxonomies { grid-template-columns: 1fr; }
 }
+.ops-sidebar button.ops-back { background: transparent; border: 0; font: inherit; cursor: pointer; }

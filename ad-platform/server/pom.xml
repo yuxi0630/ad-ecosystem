@@ -65,6 +65,10 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
+                <executions><execution><id>default-compile</id><configuration><compileSourceRoots>
+                    <compileSourceRoot>${project.basedir}/src/main/java</compileSourceRoot>
+                    <compileSourceRoot>${project.basedir}/../../shared/security/src/main/java</compileSourceRoot>
+                </compileSourceRoots></configuration></execution></executions>
                 <configuration>
                     <release>${java.version}</release>
                 </configuration>

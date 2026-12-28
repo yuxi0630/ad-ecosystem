@@ -15,6 +15,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
+@org.springframework.context.annotation.Import(com.adecosystem.security.AccountSecurityConfiguration.class)
 @Configuration
 public class ShopSecurity {
     @Bean
@@ -36,7 +37,7 @@ public class ShopSecurity {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, com.adecosystem.security.AccountSecurityFilter accountSecurityFilter) throws Exception {
         return http.csrf(c -> c.ignoringRequestMatchers("/api/publisher-authorization/exchange", "/api/publisher-authorization/credentials")).authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((q, s, x) -> failure(q, s, 401, "UNAUTHORIZED", "请登录"))
@@ -46,7 +47,8 @@ public class ShopSecurity {
                     RequestLoggingInterceptor.logBeforeMvc(q, s, 204);
                     s.setStatus(204);
                 }))
-            .requestCache(c -> c.disable()).build();
+            .requestCache(c -> c.disable())
+            .addFilterAfter(accountSecurityFilter, org.springframework.security.web.csrf.CsrfFilter.class).build();
     }
 
     private static void failure(HttpServletRequest request, HttpServletResponse response, int status, String code, String message) throws IOException {

@@ -1,0 +1,12 @@
+.post-menu { position: relative; flex-shrink: 0; align-self: flex-start; }
+.post-menu-trigger { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 6px; background: transparent; color: #93847b; }
+.post-menu-trigger:hover, .post-menu-trigger[aria-expanded="true"] { background: var(--surface-muted); color: var(--ink); }
+.post-menu-panel { position: absolute; z-index: 15; top: calc(100% + 5px); right: 0; width: 232px; max-width: calc(100vw - 48px); padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px #442c1c14; text-align: left; }
+.post-menu-panel strong { display: block; padding: 3px 4px; font-size: 13px; color: var(--ink); }
+.post-menu-panel p { margin: 4px 4px 12px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.post-menu-panel button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; padding: 5px 12px; border-radius: 5px; background: var(--surface-muted); font-size: 12px; color: var(--muted); }
+.post-menu-panel .post-menu-option { justify-content: flex-start; width: 100%; background: transparent; }
+.post-menu-panel .post-menu-delete { color: #b24435; }
+.post-menu-panel .post-menu-delete:hover { background: #fff0ec; }
+.post-menu-confirm { display: flex; justify-content: flex-end; gap: 8px; }
+.post-menu-panel .post-menu-error { margin-bottom: 0; color: #b24435; }

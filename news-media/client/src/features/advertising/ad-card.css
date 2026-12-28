@@ -7,10 +7,8 @@
   grid-template-columns: clamp(124px, 13vw, 180px) minmax(0, 1fr);
   gap: 16px;
   border: 0;
-  border-bottom: 1px solid var(--news-line);
   border-radius: 0;
 }
-:is(.news-results, .reading) > .media-ad-placement.media-ad-placement--banner .media-ad-content { border-bottom: 0; }
 :is(.news-results, .reading) > .media-ad-placement:not(.media-ad-placement--sidebar) .media-ad-content > img {
   grid-column: 1;
   grid-row: 1;

@@ -23,7 +23,7 @@
 | 平台 | `GET/POST /api/ads`，`GET/PUT /api/ads/{id}` | 本会员广告及编辑 |
 | 平台 | `GET /api/advertiser/products`，`POST /api/advertiser/products/{id}/bind` | 审核通过的投放商查看所属站点商品；旧绑定接口兼容保留，创建广告无需调用 |
 | 平台 | `POST /api/ads/{id}/submit`，`PUT /api/ads/{id}/status` | 提交审核与投放启停 |
-| 平台 | `GET/POST /api/ad-slots`，`PUT /api/ad-slots/{id}` | 媒体广告位。以 banner、sidebar、feed 为本站 SDK 位置键 |
+| 平台 | `GET/POST /api/ad-slots`，`PUT /api/ad-slots/{id}` | 媒体广告位。绑定媒体授权接口提供的预留位置，生成唯一广告位 ID |
 | 平台 | `GET /api/admin/interests[/{id}]`，`POST /api/admin/interests/{id}/rebuild`，`DELETE /api/admin/interests/{id}` | 档案、历史、重算和清理 |
 | 平台 | `GET /api/statistics`，`GET /api/settlements` | 查询自身权限内的统计及账单 |
 | 电商 | `/api/{session,register,login,logout,profile}` | 消费者和商家账号 |
@@ -54,11 +54,11 @@
 - 原 `POST /api/site/ads` 返回 410，商城不再创建、提交或撤回广告。已有广告及审核记录保留，签名站点仍可查询历史 `GET /api/site/ads/{id}`。
 - 三个参与站的 `GET/POST /api/identity/consent` 读取或保存可选 Cookie 选择 `granted|denied`，同时返回当前登录账号的 `accountAllowed`、`accountVersion` 和 `accountPending`。账号授权和 Cookie 选择独立：注册页默认勾选且后端强制校验 `advertisingAuthorized=true`，登录后默认使用账号推荐；Cookie 首次选择通过页面底部横幅完成，不提供广告偏好或撤回入口。必要的登录、选择记录 Cookie 不受可选 Cookie 拒绝影响。Cookie 选择和平台通知按版本持久化并重试，匿名用户同意后才执行顶层跳转同步，账号推荐不以此为前提。详细范围见 [身份与事件可靠性](identity-and-events.md)。
 - `POST /api/site/events/browse` 携带 `visitorId`、`consentVersion`、`accountConsentVersion` 和可选 `accountSubject`。账号浏览按注册授权版本校验，不依赖 Cookie 许可或映射；匿名浏览按 Cookie 授权版本和映射校验。平台以已同步商品分类标签为准，按站点与事件 ID 去重。旧授权版本事件不能恢复已失效的历史。
-- `POST /api/site/ads/request` 由媒体代理，输入 `positionCode`、`contextCategory`、可选 `visitorId` 与 `accountSubject`。账号标识以本站账号授权和同步状态为准，与可选 Cookie 分别发送；平台校验媒体和商城账号授权后优先关联账号档案，无账号历史时回退有效 Cookie 档案，无兴趣时随机补齐。媒体事件先写入 `ad_event_outbox` 再返回 `ACCEPTED`，表示本站已接收，不代表平台已计费；后台按原事件标识退避重试，永久拒绝标记为 `REJECTED`。
+- `POST /api/site/ads/request` 由媒体代理，输入 `adSlotId`、`positionCode`、`siteCode`、`contextCategory`、可选 `visitorId` 与 `accountSubject`。账号标识以本站账号授权和同步状态为准，与可选 Cookie 分别发送；平台校验媒体和商城账号授权后优先关联账号档案，无账号历史时回退有效 Cookie 档案，无兴趣匹配时按真实点击数、曝光数优先选择热门广告，同热度或无统计数据时随机选择。媒体事件先写入 `ad_event_outbox` 再返回 `ACCEPTED`，表示本站已接收，不代表平台已计费；后台按原事件标识退避重试，永久拒绝标记为 `REJECTED`。
 
 ### 推荐和账单
 
-平台在有效历史窗口内按半衰期计算浏览权重。默认窗口 30 天、半衰期两天。候选仍按站点及商品精确匹配或标签 Jaccard 相似度召回，默认相似阈值为 0.2。排序时，精确匹配的单次浏览信号为时间权重，相似匹配为时间权重乘以标签相似度的半值。相关性取最强信号，商品兴趣由信号累加后用 `1 − exp(−信号总和)` 压缩至 0–1。兴趣分数由商品兴趣和归一化类别兴趣按 75% 和 25% 组成。总分权重默认是相关性 0.4、兴趣 0.4、商业价值 0.2。CPC 商业价值用平滑 CTR 换算成千次预期价值，按候选最大值归一化。同分按广告 ID 排序。无有效相关广告时，从剩余合格广告中等概率随机补齐；同页按广告 ID 去重。素材默认采用响应式展示，媒体模板负责各自的位置布局。广告也可以声明 slotFormat 和 creativeSize，平台强制匹配固定规格。
+平台在有效历史窗口内按半衰期计算浏览权重。默认窗口 30 天、半衰期两天。候选仍按站点及商品精确匹配或标签 Jaccard 相似度召回，默认相似阈值为 0.2。排序时，精确匹配的单次浏览信号为时间权重，相似匹配为时间权重乘以标签相似度的半值。相关性取最强信号，商品兴趣由信号累加后用 `1 − exp(−信号总和)` 压缩至 0–1。兴趣分数由商品兴趣和归一化类别兴趣按 75% 和 25% 组成。总分权重默认是相关性 0.4、兴趣 0.4、商业价值 0.2。CPC 商业价值用平滑 CTR 换算成千次预期价值，按候选最大值归一化。同分按广告 ID 排序。无有效相关广告时，从剩余合格广告中按真实点击数、曝光数依次降序选择热门广告，同热度随机；所有剩余候选均无曝光和点击时等概率随机补齐；同页按广告 ID 去重。素材默认采用响应式展示，媒体模板负责各自的位置布局。广告也可以声明 slotFormat 和 creativeSize，平台强制匹配固定规格。
 
 配送记录固化计费模式、单价及媒体分成比例。SDK 在素材加载、页面可见且 50% 可见持续一秒后上报曝光。SDK 通过 sessionStorage 暂存未确认事件，断网恢复、重新加载和页面恢复可见时补发；重试复用原 eventId、deliveryId 和事件时间。媒体持久化后由后台继续重试，服务重启可恢复。浏览器队列最多 100 条、最长 23 小时，平台仍按分发后的 24 小时有效期校验，不承诺浏览器关闭且尚未送达本站的事件必达。有效事件按分发和事件 ID 去重。点击可先于曝光。CPM 每次曝光扣减单价的千分之一，CPC 每次点击扣减单价。计费事务包含事件、预算原子扣减、收益拆分和流水。预算不足仍记录已接收的有效事件与未计费原因。媒体分成默认 70%，流水精确保留份额，按上海自然日结账时舍入两位小数。自动结账在上海时间 00:10 执行，管理员可调用 `POST /api/admin/settlements/close` 补算已结束日期。
 
@@ -487,3 +487,5 @@ erDiagram
 - [Vast Modern Bookstore Interior with Readers](https://www.pexels.com/photo/vast-modern-bookstore-interior-with-readers-36442029/)
 - [Books in a Bookstore](https://www.pexels.com/photo/books-in-a-bookstore-20837727/)
 - [A White Tent on Green Grass Field with Chairs](https://www.pexels.com/photo/a-white-tent-on-green-grass-field-with-chairs-12998098/)
+
+预留位置配置及授权读取流程详见 [媒体广告位流程](media-ad-positions.md)。

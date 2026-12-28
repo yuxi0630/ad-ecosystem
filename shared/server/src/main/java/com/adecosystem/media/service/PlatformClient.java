@@ -37,6 +37,11 @@ public class PlatformClient {
         return connection.credential() != null || (!apiKey.isBlank() && !secret.isBlank());
     }
 
+    public String contactPublicationTarget() {
+        var credential=connection.credential();
+        return credential==null ? apiKey : credential.apiKey();
+    }
+
     public JsonNode call(String method, String path, Object payload) {
         var authorized = connection.credential();
         String requestKey = authorized == null ? apiKey : authorized.apiKey();

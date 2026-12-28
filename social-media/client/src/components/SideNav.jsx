@@ -1,10 +1,12 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
+import { MediaAccountEntry } from '../../../../shared/ui/MediaPositions.jsx';
+import { request } from '../api/request.js';
 
 const channelPreviewCount = 5;
 
-export default function SideNav({ categories, current }) {
+export default function SideNav({ categories, current, user }) {
   const [expanded, setExpanded] = useState(false);
   const overflowId = useId();
   const selected = key => current === key ? 'page' : undefined;
@@ -24,7 +26,9 @@ export default function SideNav({ categories, current }) {
     <aside className={expanded ? 'left-rail channels-expanded' : 'left-rail'}>
       <nav aria-label="图文导航">
         <Link aria-current={selected('home')} to="/"><Icon name="home" />首页</Link>
-        <Link aria-current={selected('profile')} to="/profile"><Icon name="user" />个人中心</Link>
+        <MediaAccountEntry request={request} user={user}>
+          <Link aria-current={selected('profile')} to="/profile"><Icon name="user" />个人中心</Link>
+        </MediaAccountEntry>
         <div className="channel-heading">
           <span>兴趣频道</span>
           {remaining.length > 0 && <button className="channel-toggle" type="button" aria-expanded={expanded}

@@ -15,7 +15,7 @@ export default function AuthPage({ auth, register = false }) {
   const authorizationReturn = new URLSearchParams(location.search).get('returnTo');
   const destination = authorizationReturn?.startsWith('/publisher-authorization?') ? authorizationReturn : location.state?.from;
   const from = typeof destination === 'string' && destination.startsWith('/') && !destination.startsWith('//')
-    ? destination : '/profile';
+    ? destination : '/';
   const label = register ? '注册' : '登录';
   if (auth.user) return <Navigate replace to={from} />;
 

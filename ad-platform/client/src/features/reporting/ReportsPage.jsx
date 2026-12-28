@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { isPublisherApprovalError, useApprovalNotice } from '../../hooks/useApprovalNotice.js';
+import Icon from '../../components/Icon.jsx';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getReports } from '../../api/reporting.js';
@@ -15,6 +17,8 @@ export default function ReportsPage() {
   const { user } = useAuth();
   const publisher = user.role === 'PUBLISHER', admin = user.role === 'ADMIN';
   const directory = useReportDirectory();
+  const actionRequested = useRef(false);
+  const { notice, showApprovalNotice } = useApprovalNotice();
   const [query, setQuery] = useState(() => reportRange());
   const [draft, setDraft] = useState(query);
   const [rangeError, setRangeError] = useState('');
@@ -24,11 +28,18 @@ export default function ReportsPage() {
   useEffect(() => {
     let active = true;
     getReports(query).then(rows => {
-      if (active) setState({ rows, loading: false, error: '' });
-    }).catch(error => { if (active) setState({ rows: [], loading: false, error: error.message }); });
+      if (active) { setState({ rows, loading: false, error: '' }); actionRequested.current = false; }
+    }).catch(error => {
+      if (!active) return;
+      const pending = publisher && isPublisherApprovalError(error);
+      setState({ rows: [], loading: false, pending, error: pending ? '' : error.message });
+      if (pending && actionRequested.current) showApprovalNotice();
+      actionRequested.current = false;
+    });
     return () => { active = false; };
-  }, [query, user.role]);
+  }, [query, user.role, publisher, showApprovalNotice]);
   function apply(next) {
+    actionRequested.current = true;
     if (!validRange(next)) { setRangeError('请选择有效日期，单次查询范围不超过一年。'); return; }
     setRangeError(''); setDraft(next); setQuery({ ...next }); setPage(1);
     setState(previous => ({ ...previous, loading: true, error: '' }));
@@ -36,7 +47,7 @@ export default function ReportsPage() {
   function select(key, value) {
     setDraft(previous => ({ ...previous, [key]: value, ...(key === 'advertiserId' ? { adId: '' } : {}), ...(key === 'mediaSiteId' ? { slotId: '' } : {}) }));
   }
-  const sum = total(state.rows), unavailable = state.loading || !!state.error;
+  const sum = total(state.rows), unavailable = state.loading || !!state.error || state.pending || directory.pending;
   const groups = reportGroups(state.rows, dimension, directory, query);
   const pages = Math.max(1, Math.ceil(groups.length / 10)), current = Math.min(page, pages);
   const metrics = [['曝光量', number(sum.impressions)], ['点击量', number(sum.clicks)], ['点击率', rate(sum), '点击量 ÷ 曝光量'],
@@ -46,6 +57,7 @@ export default function ReportsPage() {
   const slots = directory.slots.filter(slot => !draft.mediaSiteId || String(slot.mediaSiteId) === draft.mediaSiteId);
   return <div className="report-page">
     <ReportHeader title="统计报表" loading={state.loading} refresh={() => { directory.reload(); apply(query); }} />
+    {notice && <div className="business-toast" role="status"><Icon name="info" size={17} /><span>{notice}</span></div>}
     <ReportFilters draft={draft} setDraft={setDraft} apply={apply} loading={state.loading}>
       {admin && <FilterSelect label="商家" placeholder="全部商家" value={draft.advertiserId} options={directory.advertisers} onChange={value => select('advertiserId', value)} />}
       {!publisher && <FilterSelect label="广告" placeholder="全部广告" value={draft.adId} options={ads} onChange={value => select('adId', value)} />}
@@ -59,7 +71,7 @@ export default function ReportsPage() {
       <section className="report-panel report-list" aria-label="效果明细">
         <div className="report-panel-heading"><h2>效果明细</h2><span className="report-range-caption">{query.from} 至 {query.to}</span></div>
         <div className="report-view-tabs" aria-label="统计维度">{dimensions.map(key => <button key={key} type="button" aria-pressed={dimension === key}
-          onClick={() => { setDimension(key); setPage(1); }}>按{dimensionNames[key]}</button>)}</div>
+          onClick={() => { if (state.pending || directory.pending) { showApprovalNotice(); return; } setDimension(key); setPage(1); }}>按{dimensionNames[key]}</button>)}</div>
         <div className="table-wrap"><table className={'report-data-table report-statistics-table' + (!admin && !publisher ? ' report-statistics-table--extended' : '')}><colgroup>{(!admin && !publisher ? [20, 12, 12, 12, 16, 16, 12] : [20, 14, 14, 14, 20, 18]).map((width, index) => <col key={index} style={{ width: width + '%' }} />)}</colgroup><thead><tr><th>{dimensionNames[dimension]}</th><th>曝光量</th><th>点击量</th><th>点击率</th>
           <th>{publisher ? '媒体收益' : '消耗金额'}</th>{!admin && !publisher && <th>平均点击成本</th>}<th>操作</th></tr></thead>
           <tbody>{groups.slice((current - 1) * 10, current * 10).map(group => <tr key={group.id}>

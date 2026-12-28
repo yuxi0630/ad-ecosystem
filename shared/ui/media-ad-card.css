@@ -30,7 +30,7 @@
 .media-ad-content small, .media-ad-content span { font-size: 11px; line-height: 1.5; color: #687482; }
 .media-ad-placement--banner .media-ad-content { width: min(100%, 728px); grid-template-columns: 160px minmax(0, 1fr); }
 .media-ad-placement--banner .media-ad-content img { height: 120px; }
-.media-ad-placement--sidebar .media-ad-content { width: min(100%, 280px); grid-template-columns: minmax(0, 1fr); }
+.media-ad-placement--sidebar .media-ad-content { width: 100%; grid-template-columns: minmax(0, 1fr); }
 .media-ad-placement--sidebar .media-ad-content img { height: auto; aspect-ratio: 7 / 4; }
 .media-ad-placement--sidebar .media-ad-content > div { padding: 12px 14px 14px; }
 

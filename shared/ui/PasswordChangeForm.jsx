@@ -14,7 +14,8 @@ export default function PasswordChangeForm({ request }) {
     setPending(true);
     try {
       await request('/account/password', { method: 'PUT', body });
-      form.reset(); setNotice('密码修改成功，下次登录请使用新密码');
+      form.reset(); setNotice('密码已修改，请重新登录');
+      window.location.replace('/login');
     } catch (exception) { setError(exception.message); }
     finally { setPending(false); }
   }

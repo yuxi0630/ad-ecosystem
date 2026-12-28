@@ -10,7 +10,6 @@ import ShopHeader from './features/catalog/ShopHeader.jsx';
 import Account from './features/account/Account.jsx';
 import ShopProfile from './features/account/ShopProfile.jsx';
 import Merchant from './features/merchant/Merchant.jsx';
-import PlatformConnection from './features/merchant/PlatformConnection.jsx';
 import { advertising } from './api/advertising.js';
 import './styles.css';
 import './storefront.css';
@@ -22,13 +21,15 @@ function Guard({ children, merchant = false }) {
     : merchant && user.role !== 'MERCHANT' ? <p>仅商城运营者可访问此页面</p> : children;
 }
 function Site() {
-  const { user } = useShopSession();
+  const { user, loading } = useShopSession();
   const merchantPage = useMatch('/merchant');
   const authorizationPage = useMatch('/publisher-authorization');
   const syncPage = useMatch('/sync-products');
-  if (syncPage) return <PlatformConnection />;
+  if (loading) return <p>加载中…</p>;
+  if (syncPage) return <Navigate replace to="/merchant" />;
   if (authorizationPage) return <PublisherAuthorization request={request} advertiser />;
   if (merchantPage) return <Guard merchant><Merchant /></Guard>;
+  if (user?.role === 'MERCHANT') return <Navigate replace to="/merchant" />;
   return <><ShopHeader /><main><Routes>
     <Route path="/" element={<Catalog />} /><Route path="/products" element={<Catalog />} /><Route path="/products/:id" element={<Catalog detail />} />
     <Route path="/login" element={<Account key="login" />} /><Route path="/register" element={<Account key="register" register />} /><Route path="/account" element={<Guard><ShopProfile /></Guard>} />

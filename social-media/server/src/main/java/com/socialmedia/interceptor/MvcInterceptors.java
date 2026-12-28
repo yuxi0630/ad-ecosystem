@@ -21,10 +21,14 @@ public class MvcInterceptors implements WebMvcConfigurer {
     private final RequestMatcherDelegatingAuthorizationManager permissions =
         RequestMatcherDelegatingAuthorizationManager.builder()
             .requestMatchers(paths(HttpMethod.PUT, "/api/account/password")).authenticated()
+            .requestMatchers(paths(HttpMethod.GET, "/api/ad-positions")).authenticated()
+            .requestMatchers(paths(HttpMethod.PUT, "/api/ad-positions/*")).authenticated()
+            .requestMatchers(paths(HttpMethod.POST, "/api/publisher-authorization/positions")).permitAll()
             .requestMatchers(paths(HttpMethod.GET, "/api/ad-platform/authorization")).permitAll()
             .requestMatchers(paths(HttpMethod.GET, "/api/publisher-authorization")).permitAll()
             .requestMatchers(paths(HttpMethod.POST, "/api/publisher-authorization/exchange", "/api/publisher-authorization/credentials")).permitAll()
             .requestMatchers(paths(HttpMethod.POST, "/api/publisher-authorization")).authenticated()
+            .requestMatchers(paths(HttpMethod.DELETE, "/api/posts/*")).authenticated()
             .requestMatchers(paths(HttpMethod.GET, "/api/ad-platform", "/api/ad-platform/callback")).authenticated()
             .requestMatchers(paths(HttpMethod.POST, "/api/ad-platform")).authenticated()
             .requestMatchers(paths(HttpMethod.GET, "/api/auth/csrf", "/api/articles", "/api/articles/*", "/api/articles/*/image",

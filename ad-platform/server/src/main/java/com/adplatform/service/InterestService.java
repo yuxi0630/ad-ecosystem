@@ -42,14 +42,22 @@ public class InterestService {
 
     @Transactional
     public void record(SignedSite site, UUID eventId, UUID visitor, long productId, OffsetDateTime time, UUID account, long consentVersion, long accountConsentVersion) {
+        record(site,eventId,visitor,productId,time,account,consentVersion,accountConsentVersion,"BROWSE");
+    }
+
+    @Transactional
+    public void record(SignedSite site, UUID eventId, UUID visitor, long productId, OffsetDateTime time, UUID account, long consentVersion, long accountConsentVersion, String eventType) {
+        String type=eventType==null?"BROWSE":eventType;
+        if(!Set.of("BROWSE","FAVORITE").contains(type) || (type.equals("FAVORITE") && account==null))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"兴趣事件类型无效");
         if (!site.memberType().equals("ADVERTISER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "站点类型无效");
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         if (time.isAfter(now.plusMinutes(5)) || time.isBefore(now.minusDays(window))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "浏览事件已过期或时间无效");
         }
-        boolean cookieAllowed = identities.lockConsented(site.siteId(), visitor, consentVersion);
-        boolean accountAllowed = identities.lockAccountConsented(site.siteId(), account, accountConsentVersion);
-        if ((account != null && !accountAllowed) || (!cookieAllowed && !accountAllowed)) {
+        boolean accountAllowed = account != null && identities.lockAccountConsented(site.siteId(), account, accountConsentVersion);
+        boolean cookieAllowed = account == null && identities.lockConsented(site.siteId(), visitor, consentVersion);
+        if (account != null ? !accountAllowed : !cookieAllowed) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "未获得个性化授权");
         }
         var id = cookieAllowed ? identities.resolve(site.siteId(), visitor) : null;
@@ -61,16 +69,16 @@ public class InterestService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "账号兴趣档案不可用");
             }
         }
-        // Logged-in browsing can use the account profile even when Cookie Sync is unavailable.
-        if (id == null) id = accountProfile;
+        // A logged-in event belongs exclusively to the account, regardless of Cookie Sync.
+        if (accountProfile != null) id = accountProfile;
         if (id == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "未建立已授权的访客关联");
         var product = products.product(site.siteId(), productId);
         if (product == null || !product.promotable()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不可采集");
-        var browse = new BrowseEvent(site.siteId(), productId, product.category(), product.tags(), time);
+        var browse = new BrowseEvent(site.siteId(), productId, product.category(), product.tags(), time, type);
+        if(type.equals("FAVORITE") && interests.hasFavoriteState(site.siteId(),accountProfile,productId)) return;
         boolean created = interests.insert(eventId, id, accountProfile, browse);
         if (created) {
             persist(id, profile(id, now).weights());
-            if (accountProfile != null && !accountProfile.equals(id)) persist(accountProfile, profile(accountProfile, now).weights());
         }
         LOG.info("browse event={} result={}", eventId, created ? "stored" : "duplicate");
     }
@@ -81,6 +89,7 @@ public class InterestService {
         var tags = new HashMap<String, Double>();
         for (var event : history) {
             double weight = browseWeight(event, now);
+            if(weight<=0) continue;
             categories.merge(event.category(), weight, Double::sum);
             for (String tag : event.tags()) tags.merge(tag, weight, Double::sum);
         }
@@ -88,8 +97,34 @@ public class InterestService {
     }
 
     double browseWeight(BrowseEvent event, OffsetDateTime now) {
+        if("FAVORITE".equals(event.eventType()) && !event.active()) return 0;
         double ageDays = Math.max(0, Duration.between(event.time(), now).toSeconds() / 86400.0);
-        return Math.pow(2, -ageDays / halfLife);
+        return ("FAVORITE".equals(event.eventType()) ? 3 : 1) * Math.pow(2, -ageDays / halfLife);
+    }
+
+    @Transactional
+    public void favorite(SignedSite site,UUID eventId,UUID account,long productId,OffsetDateTime time,long consentVersion,long stateVersion,boolean active) {
+        if(!site.memberType().equals("ADVERTISER")) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"站点类型无效");
+        var now=OffsetDateTime.now(ZoneOffset.UTC);
+        UUID profile=AccountContactService.accountProfile(site,account);
+        if(active) {
+            if(time.isAfter(now.plusMinutes(5)) || time.isBefore(now.minusDays(window)))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"收藏事件时间无效");
+            if(!identities.lockAccountConsented(site.siteId(),account,consentVersion))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"未获得个性化授权");
+            identities.ensureProfile(profile);
+            if(!identities.lockAuthorized(profile)) throw new ResponseStatusException(HttpStatus.CONFLICT,"账号兴趣档案不可用");
+        } else {
+            // Cancellation may still revoke an old signal after advertising consent is withdrawn.
+            identities.lockAuthorized(profile);
+        }
+        if(!interests.favoriteState(site.siteId(),profile,productId,stateVersion,active)) return;
+        if(active) {
+            var product=products.product(site.siteId(),productId);
+            if(product==null || !product.promotable()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"商品不可采集");
+            interests.favorite(eventId,profile,new BrowseEvent(site.siteId(),productId,product.category(),product.tags(),time,"FAVORITE"));
+        } else interests.cancelFavorite(site.siteId(),profile,productId);
+        if(identities.lockAuthorized(profile)) persist(profile,profile(profile,now).weights());
     }
 
     private static Map<String, Double> normalize(Map<String, Double> weights) {
@@ -99,6 +134,18 @@ public class InterestService {
     }
 
     public List<Map<String, Object>> list() { return interests.profiles(); }
+
+    @Transactional
+    public void migrateLegacyProfiles() {
+        var affected = interests.detachAccountBrowsing();
+        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        for (UUID id : affected) {
+            var rebuilt = profile(id, now);
+            if (rebuilt.history().isEmpty()) interests.deleteProfile(id);
+            else persist(id, rebuilt.weights());
+        }
+        LOG.info("interest ownership migration rebuiltProfiles={}", affected.size());
+    }
 
     public Map<String, Object> detail(UUID visitor) {
         if (!identities.hasVisitor(visitor)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "访客不存在");

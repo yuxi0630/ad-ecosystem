@@ -53,6 +53,24 @@ public class SocialDao {
             rs.getString("password_hash")), name).stream().findFirst().orElse(null);
     }
 
+    public List<PendingContact> pendingContactsForTarget(String target) {
+        return db.query(PENDING_CONTACTS.replace("AND NOT registration_contact_published", "AND (NOT registration_contact_published OR registration_contact_target IS DISTINCT FROM ?)") + " ORDER BY id LIMIT 20", CONTACT,target);
+    }
+
+    public PendingContact pendingContactForTarget(String username,String target) {
+        return db.query(PENDING_CONTACTS.replace("AND NOT registration_contact_published", "AND (NOT registration_contact_published OR registration_contact_target IS DISTINCT FROM ?)") + " AND username=?",CONTACT,target,username).stream().findFirst().orElse(null);
+    }
+
+    public void markContactPublishedToTarget(UUID subject,long version,String target) {
+        db.update("UPDATE users SET registration_contact_published=true,registration_contact_target=? WHERE ad_subject=? AND advertising_version=?",target,subject,version);
+    }
+
+    public AdAuthorization advertisingAuthorizationForTarget(String username,String target) {
+        if(username==null) return new AdAuthorization(false,0,false);
+        return db.query("SELECT advertising_allowed,advertising_version,(NOT registration_contact_published OR registration_contact_target IS DISTINCT FROM ?) FROM users WHERE username=? AND login_enabled",
+            (rs,row)->new AdAuthorization(rs.getBoolean(1),rs.getLong(2),rs.getBoolean(3)),target,username).stream().findFirst().orElse(new AdAuthorization(false,0,false));
+    }
+
     public List<PendingContact> pendingContacts() {
         return db.query(PENDING_CONTACTS + " ORDER BY id LIMIT 20", CONTACT);
     }
@@ -114,7 +132,7 @@ public class SocialDao {
     }
 
     public Image image(long id) {
-        return db.query("SELECT image_type,image FROM posts WHERE id=? AND image IS NOT NULL",
+        return db.query("SELECT image_type,image FROM posts WHERE id=? AND NOT archived AND image IS NOT NULL",
             (rs,row) -> new Image(rs.getString(1),rs.getBytes(2)),id).stream().findFirst().orElse(null);
     }
 
@@ -132,6 +150,10 @@ public class SocialDao {
 
     public boolean deleteComment(long user, long id) {
         return db.update("DELETE FROM comments WHERE owner_id=? AND id=?",user,id) == 1;
+    }
+
+    public boolean deletePost(long user, long id) {
+        return db.update("UPDATE posts SET archived=true WHERE owner_id=? AND id=? AND NOT archived", user, id) == 1;
     }
 
     public Map<Long,Reaction> reactions(long user) {

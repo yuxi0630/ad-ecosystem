@@ -29,7 +29,7 @@ export default function MediaAdCard({ advertising, slot = 'feed', category = '' 
       clearInterval(timer);
       if (paused || document.visibilityState !== 'visible' || reducedMotion.matches) return;
       timer = setInterval(() => setSelection(previous => ({ first,
-        index: ((previous.first === first ? previous.index : 0) + 1) % count })), 5000);
+        index: ((previous.first === first ? previous.index : 0) + 1) % count })), 3000);
     }
     update();
     document.addEventListener('visibilitychange', update);

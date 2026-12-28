@@ -12,9 +12,11 @@ public class DeliveryDao {
     private final JdbcTemplate db;
     private static final RowMapper<AdSlot> SLOT = (rs, row) -> new AdSlot(rs.getLong("id"),
         rs.getObject("site_id", UUID.class), rs.getString("code"), rs.getString("title"), rs.getString("format"),
-        rs.getString("size"), rs.getString("status"), rs.getString("website_name"), rs.getString("website_url"), rs.getString("publisher_username"));
+        rs.getString("size"), rs.getString("status"), rs.getString("website_name"), rs.getString("website_url"), rs.getString("publisher_username"),rs.getString("position_name"),rs.getString("position_status"));
     private static final String SLOT_SELECT = """
-        SELECT s.*,m.website_name,m.website_url,a.username AS publisher_username FROM ad_slots s
+        SELECT s.*,m.website_name,m.website_url,a.username AS publisher_username,
+            (SELECT name FROM media_reserved_positions WHERE site_id=s.site_id AND code=s.code) AS position_name,
+            (SELECT status FROM media_reserved_positions WHERE site_id=s.site_id AND code=s.code) AS position_status FROM ad_slots s
         JOIN site_credentials c ON c.site_id=s.site_id JOIN members m ON m.id=c.member_id
         JOIN accounts a ON a.id=m.account_id
         """;
@@ -59,6 +61,15 @@ public class DeliveryDao {
         return db.query(SLOT_SELECT + " WHERE s.id=? AND s.deleted_at IS NULL", SLOT, id).stream().findFirst().orElse(null);
     }
 
+    public AdSlot activeSlot(UUID site,long id) {
+        return db.query(SLOT_SELECT + """
+             JOIN media_reserved_positions p ON p.site_id=s.site_id AND p.code=s.code
+             JOIN media_position_snapshots snapshot ON snapshot.site_id=s.site_id
+             WHERE s.id=? AND s.site_id=? AND s.deleted_at IS NULL AND s.status='ACTIVE' AND p.status='ACTIVE'
+             AND snapshot.api_key=c.api_key AND snapshot.synced_at>now()-interval '5 minutes'
+            """,SLOT,id,site).stream().findFirst().orElse(null);
+    }
+
     public long insertSlot(UUID site, String code, String title, String format, String size, String status) {
         return db.queryForObject("""
             INSERT INTO ad_slots(site_id,code,title,format,size,status) VALUES (?,?,?,?,?,?) RETURNING id
@@ -97,7 +108,7 @@ public class DeliveryDao {
                         rs.getString("category"), Set.of((String[]) tags.getArray()), rs.getString("billing_type"),
                         rs.getBigDecimal("unit_price"), rs.getLong("impressions"), rs.getLong("clicks"));
                 } finally { tags.free(); }
-            }, now, now, AdPosition.find(slot.code()).creativeFormat(), slot.size().replace('x', '×'));
+            }, now, now, switch(slot.format()) { case "横幅" -> "banner"; case "侧边栏" -> "sidebar"; default -> "feed"; }, slot.size().replace('x', '×'));
     }
 
     public void delivered(UUID delivery, Candidate ad, AdSlot slot, UUID visitor, BigDecimal share) {

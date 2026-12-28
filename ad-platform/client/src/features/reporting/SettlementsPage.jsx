@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { isPublisherApprovalError, useApprovalNotice } from '../../hooks/useApprovalNotice.js';
+import Icon from '../../components/Icon.jsx';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getBillingRecords, getStatementHistory } from '../../api/reporting.js';
@@ -13,6 +15,8 @@ export default function SettlementsPage() {
   const [params] = useSearchParams();
   const admin = user.role === 'ADMIN', publisher = user.role === 'PUBLISHER';
   const directory = useReportDirectory();
+  const actionRequested = useRef(false);
+  const { notice, showApprovalNotice } = useApprovalNotice();
   const tabs = admin ? [['records', '广告主扣费记录'], ['advertiser', '广告主账单'], ['publisher', '媒体结算单']]
     : publisher ? [['records', '收益明细'], ['publisher', '媒体结算单']] : [['records', '扣费记录'], ['advertiser', '历史账单']];
   const [request, setRequest] = useState(() => {
@@ -31,11 +35,18 @@ export default function SettlementsPage() {
     const params = { ...request.filters, page: request.page, pageSize: 10 };
     const load = request.tab === 'records' ? getBillingRecords(params)
       : getStatementHistory({ ...params, kind: request.tab === 'publisher' ? 'PUBLISHER' : 'ADVERTISER' }, admin);
-    load.then(data => { if (active) setState({ ...data, loading: false, error: '' }); })
-      .catch(error => { if (active) setState({ items: [], total: 0, amount: 0, loading: false, error: error.message }); });
+    load.then(data => { if (active) { setState({ ...data, loading: false, error: '' }); actionRequested.current = false; } })
+      .catch(error => {
+        if (!active) return;
+        const pending = publisher && isPublisherApprovalError(error);
+        setState({ items: [], total: 0, amount: 0, loading: false, pending, error: pending ? '' : error.message });
+        if (pending && actionRequested.current) showApprovalNotice();
+        actionRequested.current = false;
+      });
     return () => { active = false; };
-  }, [request, user.role, admin]);
+  }, [request, user.role, admin, publisher, showApprovalNotice]);
   function apply(filters, tab = request.tab, page = 1) {
+    actionRequested.current = true;
     if (!validRange(filters)) { setRangeError('请选择有效日期，单次查询范围不超过一年。'); return; }
     setRangeError(''); setDraft(filters); setRequest({ filters: { ...filters }, tab, page }); setDetail(null);
     setState(previous => ({ ...previous, loading: true, error: '' }));
@@ -61,7 +72,8 @@ export default function SettlementsPage() {
       </> : admin && <FilterSelect label={kindPublisher ? '媒体' : '商家'} placeholder={kindPublisher ? '全部媒体' : '全部商家'} options={accounts} value={draft.memberId} onChange={value => select('memberId', value)} />}
     </ReportFilters>
     {(rangeError || state.error || directory.error) && <p className="error" role="alert">{rangeError || state.error || directory.error}</p>}
-    <ReportMetrics metrics={metrics} unavailable={state.loading || !!state.error} />
+    {notice && <div className="business-toast" role="status"><Icon name="info" size={17} /><span>{notice}</span></div>}
+    <ReportMetrics metrics={metrics} unavailable={state.loading || !!state.error || state.pending || directory.pending} />
     <section className="report-panel report-list" aria-label={title}>
       <div className="report-panel-heading"><h2>{title}</h2><span className="report-range-caption">{request.filters.from} 至 {request.filters.to}</span></div>
       {state.loading ? <p className="report-empty" role="status">正在加载记录…</p> : !state.error && <>

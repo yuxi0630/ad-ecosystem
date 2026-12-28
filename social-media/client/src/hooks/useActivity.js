@@ -4,6 +4,7 @@ import { getData, mutate } from '../api/business.js';
 export function useActivity(user) {
   const [comments, setComments] = useState([]);
   const [posts, setPosts] = useState([]);
+  const [deletedPostIds, setDeletedPostIds] = useState([]);
   const [profile, setProfile] = useState({ name: user?.nickname || '拾光访客', bio: user?.bio || '' });
 
   useEffect(() => {
@@ -33,5 +34,12 @@ export function useActivity(user) {
     return post.id;
   }
 
-  return { comments, posts, user, profile, saveProfile, addComment, removeComment, publishPost };
+  async function removePost(id) {
+    await mutate('posts/' + encodeURIComponent(id), undefined, 'DELETE');
+    setDeletedPostIds(current => [...current, id]);
+    setPosts(current => current.filter(post => post.id !== id));
+    setComments(current => current.filter(comment => comment.postId !== id));
+  }
+
+  return { comments, posts, deletedPostIds, user, profile, saveProfile, addComment, removeComment, publishPost, removePost };
 }

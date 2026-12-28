@@ -1,3 +1,4 @@
+import MediaPositions, { MediaAccountEntry, MediaReaderArea } from '../../../shared/ui/MediaPositions.jsx';
 import CookieConsent from '../../../shared/ui/CookieConsent.jsx';
 import { BrowserRouter, Routes, Route, Link, useParams, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -7,7 +8,6 @@ import ReaderAccount from './features/account/ReaderAccount.jsx';
 import ReaderProfile from './features/account/ReaderProfile.jsx';
 import { request } from './api/request.js';
 import { useResource } from './hooks/useResource.js';
-import MediaAdConnection from '../../../shared/ui/MediaAdConnection.jsx';
 import PublisherAuthorization from '../../../shared/ui/PublisherAuthorization.jsx';
 import './styles.css';
 import '../../../shared/ui/field-focus.css';
@@ -42,12 +42,12 @@ function NewsHeader({ user, signOut, loading }) {
           <button>搜索</button>
         </form>}
         {!loading && <div className="reader-actions">
-          {user ? <><Link className="reader-center-link" to="/account"><span className="reader-nav-avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>个人中心</Link><button className="reader-signout" type="button" onClick={signOut}>
+          {user ? <MediaAccountEntry request={request} user={user}><Link className="reader-center-link" to="/account"><span className="reader-nav-avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>个人中心</Link><button className="reader-signout" type="button" onClick={signOut}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 5H5v14h4M9 12h11m-4-4 4 4-4 4" />
             </svg>
             <span>退出登录</span>
-          </button></>
+          </button></MediaAccountEntry>
             : <Link to="/login" state={{ from: location.pathname + location.search }}>登录 / 注册</Link>}
         </div>}
       </>}
@@ -88,7 +88,8 @@ export default function App() {
   }
 
   return <BrowserRouter><Routes>
-    <Route path="/ad-platform" element={<MediaAdConnection request={request} />} />
+    <Route path="/ad-positions" element={<MediaPositions request={request} />} />
+    <Route path="/ad-platform" element={<Navigate replace to="/ad-positions" />} />
     <Route path="/publisher-authorization" element={<PublisherAuthorization request={request} />} />
     <Route path="/*" element={<>
     <NewsHeader user={user} signOut={signOut} loading={loading} />
@@ -96,7 +97,7 @@ export default function App() {
       <Route path="/" element={<Feed />} />
       <Route path="/category/:category" element={<Category />} />
       <Route path="/posts/:id" element={<Feed detail user={user} />} />
-      <Route path="/account" element={<ReaderProfile user={user} loading={loading} />} />
+      <Route path="/account" element={<MediaReaderArea request={request} user={user}><ReaderProfile user={user} loading={loading} /></MediaReaderArea>} />
       <Route path="/login" element={<ReaderAccount key="login" onLogin={setUser} />} />
       <Route path="/register" element={<ReaderAccount key="register" register onLogin={setUser} />} />
         <Route path="*" element={<p className="empty">页面不存在 <Link to="/">返回首页</Link></p>} />

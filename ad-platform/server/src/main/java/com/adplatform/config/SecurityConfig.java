@@ -14,6 +14,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.*;
 
+@org.springframework.context.annotation.Import(com.adecosystem.security.AccountSecurityConfiguration.class)
 @Configuration
 public class SecurityConfig {
 
@@ -46,7 +47,7 @@ public class SecurityConfig {
   }
 
   @Bean
-  SecurityFilterChain security(HttpSecurity http) throws Exception {
+  SecurityFilterChain security(HttpSecurity http, com.adecosystem.security.AccountSecurityFilter accountSecurityFilter) throws Exception {
     http
       .csrf(c -> c.ignoringRequestMatchers("/api/site/**", "/api/events/browse", "/api/events/impression", "/api/events/click", "/api/ads/request"))
       .authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
@@ -67,6 +68,7 @@ public class SecurityConfig {
                 })
       )
       .requestCache(c -> c.disable());
+    http.addFilterAfter(accountSecurityFilter, org.springframework.security.web.csrf.CsrfFilter.class);
     return http.build();
   }
 

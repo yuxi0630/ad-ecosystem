@@ -10,7 +10,7 @@ export default function ProtectedRoute({
   const location = useLocation();
   if (loading) return <p className="empty">正在检查登录状态…</p>;
   if (!user) return <Navigate replace to="/login" state={{
-    from: location.pathname
+    from: location.pathname + location.search + location.hash
   }} />;
   if (roles && !roles.includes(user.role)) return <Navigate replace to="/forbidden" />;
   return <Outlet />;

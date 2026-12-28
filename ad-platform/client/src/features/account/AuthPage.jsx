@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { loginDestination } from '../../authDestination.js';
 import { registerAccount } from "../../api/auth.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import ApplicationFields from "../members/ApplicationFields.jsx";
@@ -14,6 +15,7 @@ export default function AuthPage({ register, connecting = false }) {
     [success, setSuccess] = useState(false),
     [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
   async function submit(e) {
     e.preventDefault();
@@ -28,8 +30,8 @@ export default function AuthPage({ register, connecting = false }) {
         }
         setSuccess(true);
       } else {
-        await login({ username: data.username, password: data.password });
-        if (!connecting) navigate("/");
+        const user = await login({ username: data.username, password: data.password });
+        if (!connecting) navigate(loginDestination(location.state?.from, user.role), { replace: true });
       }
     } catch (e) {
       setError(e.message);

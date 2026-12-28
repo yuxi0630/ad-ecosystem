@@ -54,7 +54,7 @@ export default function PublisherAuthorization({ request, advertiser = false }) 
           <h2>本次授权内容</h2>
           <ul><li><strong>验证网站管理身份</strong><span>确认您有权代表该网站申请入驻</span></li>
             <li><strong>绑定广告平台账号</strong><span>允许上述账号为本站提交入驻申请</span></li>
-            <li><strong>接入广告服务</strong><span>{advertiser ? '审核通过后接收平台推送的凭证并自动同步商品' : '审核通过后接收平台推送的凭证并请求本站广告'}</span></li>
+            <li><strong>接入广告服务</strong><span>{advertiser ? '审核通过后接收平台推送的凭证并自动同步商品' : '审核通过后接收平台凭证，允许平台读取本站预留广告位置，并为已绑定位置请求广告'}</span></li>
             <li><strong>{advertiser ? '上报商品浏览行为' : '上报曝光与点击'}</strong><span>用于广告效果统计和收益结算</span></li></ul>
         </div>
         {info.signedIn && <div className="publisher-authorization-identity">

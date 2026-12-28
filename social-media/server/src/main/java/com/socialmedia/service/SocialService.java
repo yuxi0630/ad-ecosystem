@@ -89,6 +89,10 @@ public class SocialService {
         if (!dao.deleteComment(require(username).id(),id)) throw error(HttpStatus.NOT_FOUND, "评论不存在或无权删除");
     }
 
+    public void deletePost(String username, long id) {
+        if (!dao.deletePost(require(username).id(), id)) throw error(HttpStatus.NOT_FOUND, "动态不存在或无权删除");
+    }
+
     public Map<Long,Reaction> reactions(String username) { return dao.reactions(require(username).id()); }
 
     public void reaction(String username, long postId, SocialInput.Reaction input) {

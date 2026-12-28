@@ -163,7 +163,7 @@ main { padding-block: 20px 72px; }
 .author-meta { min-width: 0; overflow-wrap: anywhere; }
 .author-meta strong { display: block; font-size: 14px; line-height: 1.5; }
 .author-meta small { color: var(--muted); font-size: 12px; }
-.category-chip { display: flex; align-items: center; gap: 3px; margin-left: auto; align-self: start; padding: 2px 7px; border-radius: 5px; background: var(--surface-muted); font-size: 12px; color: var(--accent); white-space: nowrap; }
+.category-chip { display: flex; align-items: center; gap: 3px; margin-left: auto; align-self: start; margin-top: 3px; padding: 2px 7px; border-radius: 5px; background: var(--surface-muted); font-size: 12px; color: var(--accent); white-space: nowrap; }
 .category-chip:hover { text-decoration: underline; }
 
 .post-content { padding: 6px 0 13px 50px; }

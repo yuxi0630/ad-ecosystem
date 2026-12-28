@@ -9,13 +9,15 @@
 | 各站 `client/src/api` | HTTP 调用、请求与响应转换 |
 | 各站 `client/src/hooks` | 加载状态、交互状态及请求生命周期 |
 | 各站 `client/src/features` | 按业务划分的页面和组件 |
-| 平台 `features/slots/SlotsPage`、`SlotEditor`、`SlotDetails` | 广告位列表、编辑和详情；本站连接恢复只在广告位页面处理 |
+| 平台 `features/slots/SlotsPage`、`SlotEditor` | 广告位列表与编辑；本站连接恢复只在广告位页面处理 |
 | 平台 `features/interests/InterestsPage`、`InterestSummary`、`InterestDetails` | 兴趣档案列表、摘要、详情和维护操作 |
 | 平台 `components/BusinessList`、`BusinessDialog`、`hooks/useBusinessFilters` | 跨业务复用的筛选、分页、弹窗和列表筛选状态，不含具体业务分支 |
 | 平台 `styles.css` / `styles/` | 统一样式入口；基础控件、控制台布局、工作台、业务列表和通用弹窗分别维护；广告位编辑样式位于 `features/slots/slots.css` |
 | 商城 `features/catalog/Catalog` | 加载商品目录、筛选、排序、分页和页面组合 |
 | 商城 `StorefrontHome`、`ProductDetail`、`ProductReviews` | 首页推荐、商品详情展示、评价加载与展示 |
 | 商城 `hooks/useProductView` | 根据授权状态上报商品浏览，并防止同一授权版本重复上报 |
+| 新闻 `features/content/Feed`、`ArticleView`、`HotList` | 列表筛选与分页、文章阅读与评论组合、列表和正文复用的推荐栏 |
+| `shared/http/createMediaRequest.js` | 新闻与图文站共用的 HTTP / CSRF 处理；各站 `api/request.js` 注入 API 地址并创建独立实例，不共享 CSRF 缓存 |
 | 各站后端 `controller` | 路由、输入校验、身份信息和响应组织 |
 | 各站后端 `service` | 业务流程和事务边界 |
 | 各站后端 `dao` | 数据库查询与写入 |
@@ -51,3 +53,15 @@
 验证入口：各站前端 `npm run lint`、`npm run build`；平台前端 `npm run check:routes`、`npm run check:reporting`、`npm run check:media-ads`；各站后端 `mvn clean test`。
 
 SDK 行为回归：在仓库根目录执行 `node --test ad-sdk/tests/*.test.mjs`。身份和队列的 PostgreSQL 隔离测试配置见 [身份与事件可靠性](identity-and-events.md)。
+
+## 文件清理与职责整理（2026-12-28）
+
+- 删除无引用的 `SlotDetails.jsx` 与 `shared/ui/media-ad-connection.css`。广告位信息已由列表展示，旧媒体连接页面已经移除。
+- 合并新闻与图文站完全重复的请求实现。商城请求的路径判断、错误提示和授权处理存在差异，继续由商城维护。
+- 将新闻正文 `ArticleView` 和复用推荐栏 `HotList` 从 `Feed` 拆出；保持现有路由、数据加载和广告位置。广告回归脚本改为检查独立正文组件，并补齐现行协议必需的 `adSlotId` 测试数据。
+- 清理四站旧 `dist`、前端 `.cache`、后端历史 `target` 构建包与测试报告，以及根缓存中的一次性探针、模板、参数文件和可删除日志。清理后重新编译后端，保留当前运行需要的 `target/classes` 及编译元数据；占用中的日志保留，不停止服务。
+- `.cache` 中数据库 `.dump` 备份与恢复 `.sql`、本地依赖与 IDE 配置保留。静态图片可能由数据库引用，未按源码搜索结果删除。
+- 兴趣归属升级统一由平台启动时的 `InterestOwnershipMigration` 调用 `InterestService.migrateLegacyProfiles()`，移除重复的独立手动迁移入口。
+- 正式回归测试仍有维护价值，且不进入 Vite 生产资源或 Maven 主程序类目录，保留。一次性运行探针已从缓存清除。
+
+本轮验证：四站前端 lint / build、平台 routes / reporting / media-ads 检查均通过；`node --test shared/http/tests/*.test.mjs ad-sdk/tests/*.test.mjs ad-platform/client/scripts/auth-destination.test.mjs` 共 16 项通过。四站后端 `mvn -o test -DforkCount=0` 共 194 项，其中 158 项通过、36 项数据库集成测试按环境开关跳过，无失败或错误；未启用真实数据库测试。

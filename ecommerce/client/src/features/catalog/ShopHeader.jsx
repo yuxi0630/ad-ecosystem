@@ -11,10 +11,6 @@ function CategoryNavigation({ categories, category }) {
   const categoryListId = useId();
   const preview = categories.slice(0, categoryPreviewCount);
 
-  if (category && categories.includes(category) && !preview.includes(category)) {
-    preview[categoryPreviewCount - 1] = category;
-  }
-
   const remaining = categories.filter(item => !preview.includes(item));
   const categoryLink = item => <Link key={item} aria-current={category === item ? 'page' : undefined}
     to={'/products?category=' + encodeURIComponent(item)}>{item}</Link>;
@@ -68,12 +64,12 @@ export default function ShopHeader() {
           </Link>
           {!accountPage && <nav aria-label="账号导航">
             {user ? <>
-              <Link className="shop-center-link" to="/account"><span className="shop-nav-avatar" aria-hidden="true">{Array.from(user.nickname || user.username)[0]?.toUpperCase()}</span>个人中心</Link>
-              {user.role === 'MERCHANT' && <Link to="/merchant">商城运营后台</Link>}
-              <button type="button" onClick={logout}>退出登录</button>
+              {user.role === 'MERCHANT' ? <Link className="shop-backend-link" to="/merchant">商城运营后台</Link>
+                : <Link className="shop-center-link" to="/account"><span className="shop-nav-avatar" aria-hidden="true">{Array.from(user.nickname || user.username)[0]?.toUpperCase()}</span>个人中心</Link>}
+              <button className="shop-signout" type="button" onClick={logout}>退出登录</button>
             </> : <>
-              <Link to="/login">登录</Link>
-              <Link to="/register">注册</Link>
+              <Link className="shop-auth-link" to="/login">登录</Link>
+              <Link className="shop-auth-link" to="/register">注册</Link>
             </>}
           </nav>}
         </div>

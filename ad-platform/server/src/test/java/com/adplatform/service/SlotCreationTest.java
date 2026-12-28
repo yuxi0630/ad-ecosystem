@@ -33,19 +33,23 @@ class SlotCreationTest {
      return new Member(7,8,"媒体","PUBLISHER","新闻站","http://localhost:3003","APPROVED","ACTIVE",null,null,null,null,null);
    }
  };
- final SlotService service=new SlotService(dao,members,audit,owner);
+ final java.util.List<com.adplatform.model.AdPosition> positions=java.util.List.of(
+   new com.adplatform.model.AdPosition("home-hero","首页主广告","横幅","960×240","banner","ACTIVE"),
+   new com.adplatform.model.AdPosition("article-comments","评论区前","信息流","600×300","article-comments","ACTIVE"));
+ final MediaPositionService catalog=org.mockito.Mockito.mock(MediaPositionService.class);
+ final SlotService service=new SlotService(dao,members,audit,owner,catalog);
+ SlotCreationTest() {org.mockito.Mockito.when(catalog.positions(site)).thenReturn(positions);}
+
  SlotService.Input input(String code) {return new SlotService.Input(site,"测试广告位",code,"ACTIVE");}
  @Test void allPresetPositionsMapToMediaCodes() {
-   for(var position:com.adplatform.model.AdPosition.PRESETS) {
+   for(var position:positions) {
      var result=service.save("publisher",false,null,input(position.positionCode()));
      assertEquals(position.positionCode(),result.code());
      assertEquals(position.format(),result.format()); assertEquals(position.size(),result.size());
    }
  }
- @Test void commentsPositionIsOnlyOfferedForNewsAndUsesFeedCreatives() {
-   assertTrue(service.positionsForWebsite("http://localhost:3003/").stream().anyMatch(p -> p.positionCode().equals("article-comments")));
-   assertFalse(service.positionsForWebsite("http://localhost:3004").stream().anyMatch(p -> p.positionCode().equals("article-comments")));
-   assertEquals("feed",com.adplatform.model.AdPosition.find("article-comments").creativeFormat());
+ @Test void readsPositionsFromAuthorizedMediaInsteadOfWebsitePresets() {
+   assertEquals(positions,service.positions("publisher",false,null));
  }
  @Test void unknownPositionsAreRejectedBeforeWrite() {
    for(String code:List.of("", "unknown", "横幅"))
@@ -54,14 +58,14 @@ class SlotCreationTest {
  }
  @Test void duplicatePositionHasActionableError() {
    duplicate=true;
-   assertEquals(409,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,null,input("banner"))).getStatusCode().value());
+   assertEquals(409,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,null,input("home-hero"))).getStatusCode().value());
  }
  @Test void editingAnotherSiteIsRejected() {
    stored=new AdSlot(1,UUID.randomUUID(),"banner","广告位","横幅","728×90","ACTIVE");
-   assertEquals(404,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,1L,input("banner"))).getStatusCode().value());
+   assertEquals(404,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,1L,input("home-hero"))).getStatusCode().value());
  }
  @Test void editingCannotChangePlacement() {
    stored=new AdSlot(1,site,"banner","广告位","横幅","728×90","ACTIVE");
-   assertEquals(400,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,1L,input("sidebar"))).getStatusCode().value());
+   assertEquals(400,assertThrows(ResponseStatusException.class,()->service.save("publisher",false,1L,input("article-comments"))).getStatusCode().value());
  }
 }

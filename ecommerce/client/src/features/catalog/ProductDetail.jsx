@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useProductView } from '../../hooks/useProductView.js';
 import ProductCard from './ProductCard.jsx';
 import ProductReviews from './ProductReviews.jsx';
+import FavoriteButton from './FavoriteButton.jsx';
 
 const categoryUrl = category => '/products?category=' + encodeURIComponent(category);
 const price = product => Number(product.price).toFixed(2);
@@ -39,6 +40,7 @@ export default function ProductDetail({ product, related }) {
           {product.tags.map(tag => <li key={tag}><Link to={'/products?q=' + encodeURIComponent(tag)}>{tag}</Link></li>)}
         </ul>}
         <div className="detail-actions">
+          <FavoriteButton key={product.id} productId={product.id} />
           <Link className="browse-button" to={collection}>浏览同类商品 <span aria-hidden="true">→</span></Link>
           <a href="#product-reviews">查看评价</a>
         </div>

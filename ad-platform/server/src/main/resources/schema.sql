@@ -213,14 +213,10 @@ CREATE TABLE IF NOT EXISTS ad_slots (
 -- Keep historical deliveries while allowing a deleted position to be bound again.
 ALTER TABLE ad_slots ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE ad_slots DROP CONSTRAINT IF EXISTS ad_slots_code_check;
-ALTER TABLE ad_slots ADD CONSTRAINT ad_slots_code_check CHECK(code IN ('banner','sidebar','feed','article-comments'));
+ALTER TABLE ad_slots ALTER COLUMN code TYPE VARCHAR(64);
 ALTER TABLE ad_slots DROP CONSTRAINT IF EXISTS ad_slots_site_id_code_key;
 CREATE UNIQUE INDEX IF NOT EXISTS ad_slots_live_position_idx ON ad_slots(site_id,code) WHERE deleted_at IS NULL;
-UPDATE ad_slots SET format=CASE code WHEN 'banner' THEN '横幅' WHEN 'sidebar' THEN '侧边栏' ELSE '信息流' END,
-    size=CASE code WHEN 'banner' THEN '1200×240' WHEN 'sidebar' THEN '300×250' ELSE '600×300' END
-WHERE deleted_at IS NULL AND (format,size) IS DISTINCT FROM (
-    CASE code WHEN 'banner' THEN '横幅' WHEN 'sidebar' THEN '侧边栏' ELSE '信息流' END,
-    CASE code WHEN 'banner' THEN '1200×240' WHEN 'sidebar' THEN '300×250' ELSE '600×300' END);
+
 
 CREATE TABLE IF NOT EXISTS ad_delivery_records (
     id UUID PRIMARY KEY,
@@ -315,3 +311,33 @@ CREATE TABLE IF NOT EXISTS credential_push_jobs (
     attempts INTEGER NOT NULL DEFAULT 0,
     next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE publisher_registration_consents ADD COLUMN IF NOT EXISTS positions_allowed BOOLEAN NOT NULL DEFAULT true;
+CREATE TABLE IF NOT EXISTS media_reserved_positions(
+ site_id UUID NOT NULL REFERENCES site_credentials(site_id),code VARCHAR(64) NOT NULL,name VARCHAR(100) NOT NULL,
+ format VARCHAR(12) NOT NULL,size VARCHAR(20) NOT NULL,mount_point VARCHAR(64) NOT NULL,status VARCHAR(12) NOT NULL,
+ PRIMARY KEY(site_id,code)
+);
+CREATE TABLE IF NOT EXISTS media_position_snapshots(
+ site_id UUID PRIMARY KEY REFERENCES site_credentials(site_id),api_key VARCHAR(100) NOT NULL,version BIGINT NOT NULL,synced_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Preserve existing platform IDs, delivery records and billing. A live authorized pull confirms availability.
+INSERT INTO media_reserved_positions(site_id,code,name,format,size,mount_point,status)
+ SELECT site_id,code,title,format,size,code,'DISABLED' FROM ad_slots WHERE deleted_at IS NULL ON CONFLICT DO NOTHING;
+
+ALTER TABLE browse_events ADD COLUMN IF NOT EXISTS event_type VARCHAR(16) NOT NULL DEFAULT 'BROWSE' CHECK(event_type IN ('BROWSE','FAVORITE'));
+CREATE UNIQUE INDEX IF NOT EXISTS favorite_interest_once_idx ON browse_events(site_id,account_profile_id,product_id) WHERE event_type='FAVORITE';
+ALTER TABLE browse_events ADD COLUMN IF NOT EXISTS favorite_active BOOLEAN NOT NULL DEFAULT true;
+CREATE TABLE IF NOT EXISTS favorite_interest_states (
+ site_id UUID NOT NULL REFERENCES site_credentials(site_id),account_profile_id UUID NOT NULL,product_id BIGINT NOT NULL,
+ state_version BIGINT NOT NULL CHECK(state_version>0),active BOOLEAN NOT NULL,
+ PRIMARY KEY(site_id,account_profile_id,product_id)
+);
+
+-- Persistent login lockout and password-change session revocation.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS security_version BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS login_attempts (
+ username VARCHAR(64) PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0 CHECK(failures>=0),
+ locked_until TIMESTAMPTZ,last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS login_attempts_expiry_idx ON login_attempts(last_attempt_at);

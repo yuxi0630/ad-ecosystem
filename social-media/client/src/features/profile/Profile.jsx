@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useResource } from '../../hooks/useResource.js';
 import Icon from '../../components/Icon.jsx';
 import SideNav from '../../components/SideNav.jsx';
+import ProfilePost from './ProfilePost.jsx';
 
 const sections = [
   ['posts', '我的动态'],
@@ -22,7 +23,8 @@ const emptyMessages = {
 };
 
 export default function Profile({ activity, reactions }) {
-  const { data: articles, error } = useResource('articles');
+  const { data: loadedArticles, error } = useResource('articles');
+  const articles = loadedArticles?.filter(post => !activity.deletedPostIds.includes(post.id));
   const { data: categories } = useResource('content-categories');
   const posts = articles ? [...activity.posts, ...articles.filter(article => !activity.posts.some(post => post.id === article.id))] : activity.posts.length ? activity.posts : null;
   const [params] = useSearchParams();
@@ -37,7 +39,7 @@ export default function Profile({ activity, reactions }) {
   const items = { posts: ownPosts, saved, liked }[tab];
   const counts = { posts: ownPosts.length, comments: comments.length, saved: saved.length, liked: liked.length };
   const [emptyIcon, emptyMessage] = emptyMessages[tab] || ['', ''];
-  const needsArticles = tab === 'saved' || tab === 'liked';
+  const needsArticles = tab === 'posts' || tab === 'saved' || tab === 'liked';
   const loading = needsArticles && !articles && !error;
 
   async function submit(event) {
@@ -110,11 +112,8 @@ export default function Profile({ activity, reactions }) {
               </ul>
           )}
           {items?.length > 0 && (
-              <ul className="profile-items">
-                {items.map(post => <li key={post.id}><Link className="profile-post" to={'/posts/' + post.id}>
-                  {post.cover && <img src={post.cover} alt="" loading="lazy" />}
-                  <span><strong>{post.title}</strong><small>{post.author} · {post.category}</small></span>
-                </Link></li>)}
+              <ul className="profile-items profile-post-list">
+                {items.map(post => <li key={post.id}><ProfilePost post={post} activity={activity} /></li>)}
               </ul>
           )}
           {counts[tab] === 0 && !loading && !(needsArticles && error) && (

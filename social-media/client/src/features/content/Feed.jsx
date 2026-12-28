@@ -7,8 +7,9 @@ import BackLink from '../../components/BackLink.jsx';
 import SideNav from '../../components/SideNav.jsx';
 import AdCard from '../advertising/AdCard.jsx';
 import '../../../../../shared/ui/dialog-dismiss.css';
-export default function Feed({ detail = false, activity, reactions, toggle }) {
-  const { data: articles, error } = useResource('articles', reactions);
+export default function Feed({ detail = false, activity, reactions, toggle, user }) {
+  const { data: loadedArticles, error } = useResource('articles', reactions);
+  const articles = loadedArticles?.filter(post => !activity.deletedPostIds.includes(post.id));
   const data = articles ? [...activity.posts, ...articles.filter(article => !activity.posts.some(post => post.id === article.id))] : activity.posts.length ? activity.posts : null;
   const { data: categories } = useResource('content-categories');
   const [params, setParams] = useSearchParams();
@@ -40,7 +41,7 @@ export default function Feed({ detail = false, activity, reactions, toggle }) {
   if (!detail && params.get('view') === 'saved') return <Navigate replace to="/profile?tab=saved" />;
 
   return <div className="social-layout">
-    <SideNav categories={categories} current={home ? 'home' : category} />
+    <SideNav categories={categories} current={home ? 'home' : category} user={user} />
     <section className="feed-column" aria-label="图文动态">
       <AdCard slot="banner" category={category} />
       {detail ? <div className="feed-detail-heading"><BackLink /><h1>动态详情</h1></div> : (

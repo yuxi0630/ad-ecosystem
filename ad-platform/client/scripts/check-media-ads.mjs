@@ -6,7 +6,7 @@ import { transformSync } from 'rolldown/utils';
 
 const { init } = await import(new URL('../../../ad-sdk/index.js', import.meta.url));
 const siteCode = '00000000-0000-0000-0000-000000000001';
-const config = { siteCode, positions: [{ positionCode: 'banner' }] };
+const config = { siteCode, positions: [{ positionCode: 'banner', adSlotId: 1 }] };
 const valid = { adId: 1, deliveryId: 'delivery', title: '商品广告', imageUrl: '/image.jpg', targetUrl: 'https://shop.example/item', slotCode: 'banner', slotSize: '1200×240' };
 const calls = [];
 const sdk = init({ request: async path => {
@@ -19,6 +19,7 @@ assert.deepEqual(await sdk.requestAd('banner', '科技'), valid);
 const query = new URL(calls.at(-1), 'https://media.example').searchParams;
 assert.equal(query.get('siteCode'), siteCode);
 assert.equal(query.get('positionCode'), 'banner');
+assert.equal(query.get('adSlotId'), '1');
 assert.equal(query.get('contextCategory'), '科技');
 assert.equal(query.has('slot'), false);
 assert.equal(await sdk.requestAd('unknown'), null);
@@ -43,7 +44,7 @@ const retry = init({ request: async path => {
 assert.equal(await retry.requestAd('banner'), null);
 assert.deepEqual(await retry.requestAd('banner'), valid);
 
-const multiConfig = { siteCode, positions: ['banner', 'feed', 'sidebar', 'article-comments'].map(positionCode => ({ positionCode })) };
+const multiConfig = { siteCode, positions: ['banner', 'feed', 'sidebar', 'article-comments'].map((positionCode, index) => ({ positionCode, adSlotId: index + 1 })) };
 function createClient(inventory, ignoreExclusions = false) {
   const queries = [];
   return { queries, client: init({ request: async path => {
@@ -83,8 +84,7 @@ assert.ok(await cancelled.client.requestAd('feed'));
 const independent = createClient([1]);
 assert.ok(await independent.client.requestAd('banner'));
 
-const newsFeed = await readFile(new URL('../../../news-media/client/src/features/content/Feed.jsx', import.meta.url), 'utf8');
-const detailView = newsFeed.slice(newsFeed.indexOf('function ArticleView'), newsFeed.indexOf('function NewsRow'));
+const detailView = await readFile(new URL('../../../news-media/client/src/features/content/ArticleView.jsx', import.meta.url), 'utf8');
 assert.doesNotMatch(detailView, /slot="(?:banner|feed)"/);
 assert.match(detailView, /<AdCard slot="article-comments"[^>]+\/>\s*<Comments/);
 

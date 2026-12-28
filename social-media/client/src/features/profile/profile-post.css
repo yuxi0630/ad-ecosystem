@@ -1,0 +1,18 @@
+.profile-post-list { padding: 6px 20px 10px; }
+.profile-post-list > li { padding: 18px 0; border-top-color: var(--line-light); }
+.profile-post-heading { display: flex; align-items: center; gap: 10px; min-height: 30px; margin-bottom: 10px; }
+.profile-post-category { padding: 2px 8px; border-radius: 4px; color: var(--accent); background: var(--surface-muted); font-size: 11px; }
+.profile-post-heading time { color: #93847b; font-size: 11px; }
+.profile-post-heading .post-menu { margin-left: auto; }
+.profile-post-content { display: flex; align-items: flex-start; gap: 20px; }
+.profile-post-content > div { flex: 1; min-width: 0; }
+.profile-post-content h2 { color: var(--ink); font-size: 15px; line-height: 1.7; font-weight: 600; overflow-wrap: anywhere; }
+.profile-post-content:hover h2 { color: var(--accent); }
+.profile-post-content p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
+.profile-post-content img { width: 92px; height: 70px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
+.profile-post-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 16px; color: #93847b; font-size: 11px; }
+.profile-post-footer > div { display: flex; align-items: center; gap: 16px; }
+.profile-post-footer span, .profile-post-footer a { display: inline-flex; align-items: center; gap: 4px; }
+.profile-post-footer a { color: #877267; }
+.profile-post-footer a:hover { color: var(--accent); }
+@media (max-width: 520px) { .profile-post-list { padding-inline: 14px; } .profile-post-content { gap: 12px; } .profile-post-content img { width: 72px; height: 64px; } }

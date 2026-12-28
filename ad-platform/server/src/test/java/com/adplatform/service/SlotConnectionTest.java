@@ -27,7 +27,7 @@ class SlotConnectionTest {
                 return new Member(7,8,"媒体","PUBLISHER","新闻站","http://localhost:3003","APPROVED","ACTIVE",null,null,null,null,null);
             }
         };
-        var slots=new SlotService(dao,members,null,ownership);
+        var slots=new SlotService(dao,members,null,ownership,null);
         var input=new SlotService.Input(UUID.randomUUID(),"banner","banner","ACTIVE");
         assertEquals("请先连接广告平台",assertThrows(ResponseStatusException.class,()->slots.save("publisher",false,null,input)).getReason());
     }

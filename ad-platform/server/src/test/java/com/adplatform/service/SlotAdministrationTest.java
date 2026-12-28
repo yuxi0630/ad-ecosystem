@@ -13,7 +13,7 @@ class SlotAdministrationTest {
     final MemberService members=mock(MemberService.class);
     final PublisherOwnershipService ownership=mock(PublisherOwnershipService.class);
     final OperationLogService audit=mock(OperationLogService.class);
-    final SlotService service=new SlotService(dao,members,audit,ownership);
+    final SlotService service=new SlotService(dao,members,audit,ownership,null);
 
     @Test void administratorCanReadAllSlotWebsites() {
         var slot=new AdSlot(1,UUID.randomUUID(),"feed","广告位","信息流","600×300","ACTIVE",

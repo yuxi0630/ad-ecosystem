@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useShopSession } from '../../hooks/useShopSession.js';
 import './shop-profile.css';
+import ShopFavorites from './ShopFavorites.jsx';
 
 export default function ShopProfile() {
   const { user, update } = useShopSession();
@@ -28,13 +29,12 @@ export default function ShopProfile() {
         <div className="shop-profile-identity"><span className="shop-profile-avatar" aria-hidden="true">{Array.from(user.nickname || user.username)[0]?.toUpperCase()}</span>
           <div><h1>{user.nickname || user.username}</h1><p>@{user.username}</p></div></div>
         <p className="shop-profile-role">{user.role === 'MERCHANT' ? '商城运营者' : '商城会员'}</p>
-        <Link to="/products">浏览全部商品 →</Link>
+        <nav className="shop-profile-tabs" aria-label="个人中心栏目"><button aria-pressed={tab === 'profile'} onClick={() => setTab('profile')}>基本资料</button><button aria-pressed={tab === 'favorites'} onClick={() => setTab('favorites')}>我的收藏</button><button aria-pressed={tab === 'security'} onClick={() => setTab('security')}>账号安全</button></nav>
         {user.role === 'MERCHANT' && <Link to="/merchant">商城运营后台 →</Link>}
       </aside>
       <section className="shop-profile-content" aria-label="个人中心">
-        <nav className="shop-profile-tabs" aria-label="个人中心栏目"><button aria-pressed={tab === 'profile'} onClick={() => setTab('profile')}>基本资料</button><button aria-pressed={tab === 'security'} onClick={() => setTab('security')}>账号安全</button></nav>
-        {tab === 'security' ? <PasswordChangeForm request={request} /> : <>
-        <header><h2 id="shop-profile-title">个人中心</h2>{!editing && <button type="button" onClick={() => { setEditing(true); setNotice(''); }}>编辑资料</button>}</header>
+        {tab === 'favorites' ? <ShopFavorites /> : tab === 'security' ? <PasswordChangeForm request={request} /> : <>
+        <header><h2 id="shop-profile-title">基本资料</h2>{!editing && <button type="button" onClick={() => { setEditing(true); setNotice(''); }}>编辑资料</button>}</header>
         <dl><div><dt>用户名</dt><dd>{user.username}</dd></div><div><dt>账号类型</dt><dd>{user.role === 'MERCHANT' ? '商城运营者' : '商城会员'}</dd></div></dl>
         {editing ? <form onSubmit={save}><label>昵称<input name="nickname" defaultValue={user.nickname} required maxLength={80} autoComplete="nickname" /></label>
           {error && <p className="shop-profile-error" role="alert">{error}</p>}

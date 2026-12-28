@@ -30,6 +30,7 @@ public class BrowseService {
         if (visitor == null || products.visible(productId) == null) return;
         var authorization = users.advertisingAuthorization(username);
         var account = authorization.allowed() && !authorization.pending() ? users.advertisingSubject(username) : null;
+        if (username != null && account == null) return;
         if (accountConsentVersion > 0 && (account == null || authorization.version() != accountConsentVersion)) return;
         if (account != null && accountConsentVersion == 0) return;
         if (account == null && (visitors.personalized(visitor) == null || visitors.version(visitor) != consentVersion)) return;

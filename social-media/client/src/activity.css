@@ -143,12 +143,13 @@
 .profile-form { display: grid; gap: 10px; margin: 16px 0 0; }
 .profile-activity { min-width: 0; background: #fff; border-radius: 7px; }
 .profile-tabs { display: flex; gap: 4px 23px; flex-wrap: wrap; padding: 0 16px; box-shadow: inset 0 -1px #eceef1; }
-.profile-tabs a { display: inline-flex; align-items: baseline; gap: 3px; position: relative; padding: 12px 0 10px; color: #47525f; white-space: nowrap; font-size: 13px; }
+.profile-tabs a { display: inline-flex; align-items: center; gap: 6px; position: relative; padding: 12px 0 10px; color: #47525f; white-space: nowrap; font-size: 13px; }
 .profile-tabs a:hover, .profile-tabs a[aria-current="page"] { color: var(--accent); }
 .profile-tabs a[aria-current="page"] { font-weight: 700; }
 .profile-tabs a[aria-current="page"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #c54b1a; }
 .profile-tabs a:focus-visible { outline-offset: -2px; }
-.profile-tabs span { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.profile-tabs span { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #f5f0eb; color: var(--muted); font-size: 10px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.profile-tabs a[aria-current="page"] span { background: #f8e8dd; color: var(--accent); }
 .profile-empty { display: flex; align-items: center; gap: 11px; padding: 19px 16px; color: #4f5664; font-size: 13px; }
 .profile-empty-icon { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: #f3f4f6; color: var(--muted); }
 .profile-empty a { display: inline-block; margin-top: 2px; color: var(--accent); }
@@ -158,11 +159,6 @@
 .profile-activity > .error { margin-inline: 16px; }
 .profile-items li:first-child { border-top: 0; }
 .profile-items li > a { color: #94440c; font-size: 13px; }
-.profile-post { display: flex; gap: 12px; align-items: center; }
-.profile-post img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
-.profile-post span { min-width: 0; overflow-wrap: anywhere; }
-.profile-post strong { display: block; color: #36404a; }
-.profile-post:hover strong { color: #a94700; }
 
 .local-post-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .post-content p { overflow-wrap: anywhere; }

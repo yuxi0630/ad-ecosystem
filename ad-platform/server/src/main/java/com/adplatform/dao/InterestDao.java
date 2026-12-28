@@ -13,25 +13,70 @@ public class InterestDao {
 
     public boolean insert(UUID event, UUID visitor, UUID account, BrowseEvent browse) {
         return db.update("""
-            INSERT INTO browse_events(site_id,event_id,platform_visitor_id,account_profile_id,product_id,category,tags,occurred_at)
-            VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
+            INSERT INTO browse_events(site_id,event_id,platform_visitor_id,account_profile_id,product_id,category,tags,occurred_at,event_type)
+            VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
             """, browse.siteId(), event, visitor, account, browse.productId(), browse.category(),
-                 browse.tags().toArray(String[]::new), browse.time()) == 1;
+                 browse.tags().toArray(String[]::new), browse.time(), browse.eventType()) == 1;
     }
 
     public List<BrowseEvent> history(UUID visitor, OffsetDateTime cutoff) {
         if (visitor == null) return List.of();
         return db.query("""
-            SELECT site_id,product_id,category,tags,occurred_at FROM browse_events
+            SELECT site_id,product_id,category,tags,occurred_at,event_type,favorite_active FROM browse_events
             WHERE (platform_visitor_id=? OR account_profile_id=?) AND occurred_at>=? ORDER BY occurred_at DESC
             """, (rs, row) -> {
                 var tags = rs.getArray("tags");
                 try {
                     return new BrowseEvent(rs.getObject("site_id", UUID.class), rs.getLong("product_id"),
                         rs.getString("category"), List.of((String[]) tags.getArray()),
-                        rs.getObject("occurred_at", OffsetDateTime.class));
+                        rs.getObject("occurred_at", OffsetDateTime.class),rs.getString("event_type"),rs.getBoolean("favorite_active"));
                 } finally { tags.free(); }
             }, visitor, visitor, cutoff);
+    }
+
+    public boolean favoriteState(UUID site,UUID account,long product,long version,boolean active) {
+        return db.update("""
+            INSERT INTO favorite_interest_states(site_id,account_profile_id,product_id,state_version,active) VALUES(?,?,?,?,?)
+            ON CONFLICT(site_id,account_profile_id,product_id) DO UPDATE
+            SET state_version=excluded.state_version,active=excluded.active
+            WHERE favorite_interest_states.state_version<excluded.state_version
+            """,site,account,product,version,active)==1;
+    }
+
+    public boolean hasFavoriteState(UUID site,UUID account,long product) {
+        return Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM favorite_interest_states WHERE site_id=? AND account_profile_id=? AND product_id=?)",Boolean.class,site,account,product));
+    }
+
+    public void favorite(UUID event,UUID profile,BrowseEvent favorite) {
+        db.update("""
+            INSERT INTO browse_events(site_id,event_id,platform_visitor_id,account_profile_id,product_id,category,tags,occurred_at,event_type,favorite_active)
+            VALUES(?,?,?,?,?,?,?,?,'FAVORITE',true)
+            ON CONFLICT(site_id,account_profile_id,product_id) WHERE event_type='FAVORITE'
+            DO UPDATE SET favorite_active=true,occurred_at=excluded.occurred_at,category=excluded.category,tags=excluded.tags
+            """,favorite.siteId(),event,profile,profile,favorite.productId(),favorite.category(),favorite.tags().toArray(String[]::new),favorite.time());
+    }
+
+    public void cancelFavorite(UUID site,UUID account,long product) {
+        db.update("UPDATE browse_events SET favorite_active=false WHERE site_id=? AND account_profile_id=? AND product_id=? AND event_type='FAVORITE'",site,account,product);
+    }
+
+    public List<UUID> detachAccountBrowsing() {
+        return db.query("""
+            WITH legacy AS MATERIALIZED (
+                SELECT site_id,event_id,platform_visitor_id,account_profile_id FROM browse_events
+                WHERE account_profile_id IS NOT NULL AND platform_visitor_id<>account_profile_id
+                FOR UPDATE
+            ), changed AS (
+                UPDATE browse_events b SET platform_visitor_id=l.account_profile_id
+                FROM legacy l WHERE b.site_id=l.site_id AND b.event_id=l.event_id
+                RETURNING l.platform_visitor_id AS browser,l.account_profile_id AS account
+            )
+            SELECT browser AS id FROM changed UNION SELECT account AS id FROM changed
+            """, (rs,row) -> rs.getObject("id",UUID.class));
+    }
+
+    public void deleteProfile(UUID visitor) {
+        db.update("DELETE FROM user_interest_profiles WHERE visitor_id=?", visitor);
     }
 
     public void save(UUID visitor, String categories, String tags) {

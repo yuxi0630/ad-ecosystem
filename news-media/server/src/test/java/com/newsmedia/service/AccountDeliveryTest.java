@@ -12,14 +12,17 @@ class AccountDeliveryTest {
         var visitors=mock(VisitorService.class);
         var users=mock(ReaderDao.class);
         UUID account=UUID.randomUUID(),site=UUID.randomUUID();
-        when(users.advertisingAuthorization("reader")).thenReturn(new ReaderDao.AdAuthorization(true,1,false));
+        when(users.advertisingAuthorizationForTarget(eq("reader"),any())).thenReturn(new ReaderDao.AdAuthorization(true,1,false));
         when(users.advertisingSubject("reader")).thenReturn(account);
-        var service=new MediaAdService(platform,visitors,mock(AdReceiptDao.class),mock(AdEventService.class),users);
-        service.request(UUID.randomUUID(),null,"reader",site,"feed","",List.of());
+        var db=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        when(db.queryForObject(anyString(),eq(Boolean.class),eq("feed"))).thenReturn(true);
+        var service=new MediaAdService(platform,visitors,mock(AdReceiptDao.class),mock(AdEventService.class),users,db);
+        service.request(UUID.randomUUID(),null,"reader",site,"feed",1L,"",List.of());
         var payload=ArgumentCaptor.forClass(Object.class);
         verify(platform).call(eq("POST"),eq("/api/site/ads/request"),payload.capture());
         var body=(Map<?,?>)payload.getValue();
         assertEquals(account,body.get("accountSubject"));
+        assertEquals(1L,body.get("adSlotId"));
         assertFalse(body.containsKey("visitorId"));
     }
 }

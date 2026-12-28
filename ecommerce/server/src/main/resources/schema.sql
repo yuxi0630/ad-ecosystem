@@ -221,3 +221,33 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_allowed BOOLEAN NOT NULL 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_version BIGINT NOT NULL DEFAULT 1;
 
 ALTER TABLE browse_records ADD COLUMN IF NOT EXISTS account_consent_version BIGINT NOT NULL DEFAULT 0;
+
+-- Account-owned favorites; repeat saves reuse the original interest event.
+CREATE TABLE IF NOT EXISTS product_favorites (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    active BOOLEAN NOT NULL DEFAULT true,
+    saved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    event_id UUID NOT NULL UNIQUE,
+    account_subject UUID,
+    consent_version BIGINT NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    reported_at TIMESTAMPTZ,
+    PRIMARY KEY(user_id,product_id)
+);
+CREATE INDEX IF NOT EXISTS product_favorites_pending_idx ON product_favorites(created_at) WHERE reported_at IS NULL AND account_subject IS NOT NULL;
+ALTER TABLE product_favorites ADD COLUMN IF NOT EXISTS state_version BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE product_favorites ADD COLUMN IF NOT EXISTS reported_version BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE product_favorites ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE product_favorites ADD COLUMN IF NOT EXISTS interest_active BOOLEAN NOT NULL DEFAULT true;
+UPDATE product_favorites SET interest_active=false WHERE NOT active OR account_subject IS NULL;
+CREATE INDEX IF NOT EXISTS product_favorites_state_pending_idx ON product_favorites(next_attempt_at) WHERE reported_version<state_version AND account_subject IS NOT NULL;
+
+-- Persistent login lockout and password-change session revocation.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS security_version BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS login_attempts (
+ username VARCHAR(64) PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0 CHECK(failures>=0),
+ locked_until TIMESTAMPTZ,last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS login_attempts_expiry_idx ON login_attempts(last_attempt_at);

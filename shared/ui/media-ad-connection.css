@@ -1,6 +1,0 @@
-.media-connection-login { display: grid; gap: 14px; margin: 4px 0 20px; padding-top: 18px; border-top: 1px solid #edf0f4; }
-.media-connection-login label { display: grid; gap: 6px; color: #536079; font-size: 12px; }
-.media-connection-login input { width: 100%; min-width: 0; height: 40px; padding: 9px 11px; border: 1px solid #dfe4ed; border-radius: 6px; color: #243247; background: #fff; font: inherit; font-size: 13px; }
-.media-connection-password { position: relative; }
-.media-connection-password input { padding-right: 52px; }
-.media-connection-password button { position: absolute; right: 8px; top: 6px; min-height: 28px; padding: 0 5px; border: 0; color: #77849a; background: transparent; font: inherit; font-size: 11px; cursor: pointer; }

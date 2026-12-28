@@ -68,7 +68,73 @@ class AccountRecommendationTest {
         when(identities.lockConsented(site,local)).thenReturn(true);
         when(identities.resolve(site,local)).thenReturn(browser);
         when(interests.profile(eq(profile),any())).thenReturn(new InterestService.Profile(List.of(),new InterestService.Weights(Map.of(),Map.of())));
-        service.request(publisher,"feed","",local,account,Set.of());
+        when(interests.profile(eq(browser),any())).thenReturn(browserProfile());
+        assertEquals(1,service.request(publisher,"feed","",local,account,Set.of()).adId());
         verify(interests).profile(eq(browser),any());
+        verify(ads).delivered(any(),any(),any(),eq(browser),any());
+    }
+
+    InterestService.Profile browserProfile() {
+        return new InterestService.Profile(List.of(new BrowseEvent(site,1,"科技",List.of(),OffsetDateTime.now())),
+            new InterestService.Weights(Map.of(),Map.of()));
+    }
+
+    @Test void cancelledFavoritesDoNotOverrideValidBrowserInterests() {
+        UUID browser=UUID.randomUUID();
+        when(identities.lockConsented(site,local)).thenReturn(true);
+        when(identities.resolve(site,local)).thenReturn(browser);
+        var cancelled=new BrowseEvent(site,1,"科技",List.of(),OffsetDateTime.now(),"FAVORITE",false);
+        when(interests.profile(eq(profile),any())).thenReturn(new InterestService.Profile(List.of(cancelled),new InterestService.Weights(Map.of(),Map.of())));
+        var browse=new BrowseEvent(site,2,"科技",List.of(),OffsetDateTime.now());
+        when(interests.profile(eq(browser),any())).thenReturn(new InterestService.Profile(List.of(browse),new InterestService.Weights(Map.of(),Map.of())));
+        assertEquals(2,service.request(publisher,"feed","",local,account,Set.of()).adId());
+        verify(ads).delivered(any(),any(),any(),eq(browser),any());
+    }
+
+    @Test void unmatchedAccountUsesValidBrowserWithoutMerging() {
+        UUID browser = UUID.randomUUID();
+        when(contacts.linkedProfile(site,account)).thenReturn(null);
+        when(identities.lockConsented(site,local)).thenReturn(true);
+        when(identities.resolve(site,local)).thenReturn(browser);
+        when(interests.profile(eq(browser),any())).thenReturn(browserProfile());
+        assertEquals(1,service.request(publisher,"feed","",local,account,Set.of()).adId());
+        verify(ads).delivered(any(),any(),any(),eq(browser),any());
+        verify(interests,never()).rebuild(any());
+        verify(interests,never()).clear(any());
+    }
+
+    @Test void anonymousMediaUsesValidBrowser() {
+        UUID browser = UUID.randomUUID();
+        when(identities.lockConsented(site,local)).thenReturn(true);
+        when(identities.resolve(site,local)).thenReturn(browser);
+        when(interests.profile(eq(browser),any())).thenReturn(browserProfile());
+        assertEquals(1,service.request(publisher,"feed","",local,null,Set.of()).adId());
+        verifyNoInteractions(contacts);
+        verify(ads).delivered(any(),any(),any(),eq(browser),any());
+    }
+
+    @Test void accountHistoryTakesPriorityOverBrowser() {
+        UUID browser = UUID.randomUUID();
+        when(identities.lockConsented(site,local)).thenReturn(true);
+        when(identities.resolve(site,local)).thenReturn(browser);
+        assertEquals(1,service.request(publisher,"feed","",local,account,Set.of()).adId());
+        verify(interests,never()).profile(eq(browser),any());
+        verify(ads).delivered(any(),any(),any(),eq(profile),any());
+    }
+
+    @Test void unmatchedAccountCannotUseBrowserWithoutConsent() {
+        when(contacts.linkedProfile(site,account)).thenReturn(null);
+        assertEquals(2,service.request(publisher,"feed","",local,account,Set.of()).adId());
+        verify(identities,never()).resolve(any(),any());
+        verify(ads).delivered(any(),any(),any(),isNull(),any());
+    }
+
+    @Test void slotIdsMustBelongToTheSignedSiteAndMatchTheLocalPosition() {
+        assertNull(service.requestById(publisher,99,"feed","",local,account,Set.of()));
+        verify(ads).activeSlot(site,99);
+        verifyNoInteractions(interests);
+        when(ads.activeSlot(site,1)).thenReturn(new AdSlot(1,site,"banner","广告","横幅","1200×240","ACTIVE"));
+        assertNull(service.requestById(publisher,1,"feed","",local,account,Set.of()));
+        verifyNoInteractions(interests);
     }
 }

@@ -76,6 +76,10 @@ public class SocialController {
     @GetMapping("/comments")
     public ApiResult<?> comments() { return ApiResult.success(service.comments()); }
 
+    @DeleteMapping("/posts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePost(Principal user, @PathVariable long id) { service.deletePost(user.getName(), id); }
+
     @PostMapping("/comments")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResult<?> comment(Principal user,@Valid @RequestBody SocialInput.Comment input) {

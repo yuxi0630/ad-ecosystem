@@ -1,6 +1,14 @@
-.modal .slot-editor { gap: 18px; }
+.modal.slot-editor-dialog { width: min(480px,100%); padding: 0; border: 1px solid #dde3eb; border-radius: 6px; box-shadow: none; }
+.slot-editor-dialog > .dialog-heading { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); }
+.slot-editor-dialog > .dialog-heading h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.slot-editor-dialog .dialog-dismiss { border: 0; background: transparent; color: #7a8595; width: 28px; min-height: 28px; padding: 0; font-size: 25px; font-weight: 400; }
+.modal.slot-editor-dialog .slot-editor { padding: 22px 24px; gap: 18px 16px; }
+.slot-editor-dialog .slot-editor label { display: grid; gap: 7px; font-size: 13px; font-weight: 500; color: #526074; }
+.slot-editor-dialog .slot-editor :is(input,select) { margin: 0; min-height: 40px; padding: 8px 10px; border: 1px solid #d6dde7; border-radius: 4px; font-size: 14px; font-weight: 400; }
+.slot-editor-dialog .slot-editor :is(input,select):is(:focus,:focus-visible) { border-color: var(--primary); outline: none; box-shadow: none; }
+.slot-editor-dialog .slot-editor :is(input[readonly],select:disabled) { background: #f7f8fa; color: #596579; opacity: 1; }
 .slot-editor-wide { grid-column: 1 / -1; }
-.slot-position-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; background: #f5f7fb; border: 1px solid var(--border); }
-.slot-position-specs dt { font-size: 12px; margin-bottom: 5px; }
-.slot-position-specs dd { font-weight: 600; }
-.slot-editor-actions { justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--border); }
+.slot-editor-dialog .slot-editor-actions { justify-content: flex-end; gap: 10px; margin: 4px -24px -22px; padding: 15px 24px; border-top: 1px solid var(--border); }
+.slot-editor-actions button { min-height: 36px; min-width: 72px; border-radius: 4px; font-weight: 500; }
+.slot-editor-actions .secondary:focus-visible { border-color: var(--primary); outline: none; }
+@media(max-width:520px) { .modal.slot-editor-dialog .slot-editor { grid-template-columns: repeat(2,minmax(0,1fr)); } }

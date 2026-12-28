@@ -12,20 +12,22 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 
+@org.springframework.context.annotation.Import(com.adecosystem.security.AccountSecurityConfiguration.class)
 @Configuration
 public class MediaSecurity {
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http) throws Exception {
-        return http.csrf(c -> c.ignoringRequestMatchers("/api/publisher-authorization/exchange", "/api/publisher-authorization/credentials")).authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
+    SecurityFilterChain security(HttpSecurity http, com.adecosystem.security.AccountSecurityFilter accountSecurityFilter) throws Exception {
+        return http.csrf(c -> c.ignoringRequestMatchers("/api/publisher-authorization/positions", "/api/publisher-authorization/exchange", "/api/publisher-authorization/credentials")).authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((q, s, x) -> failure(q, s, 401, "UNAUTHORIZED", "请登录"))
                 .accessDeniedHandler((q, s, x) -> failure(q, s, 403, "FORBIDDEN", "无权限或会话校验已失效")))
             .logout(l -> l.logoutUrl("/api/auth/logout").deleteCookies("NEWS_MEDIA_SESSION")
                 .logoutSuccessHandler((q, s, a) -> s.setStatus(204)))
-            .requestCache(c -> c.disable()).build();
+            .requestCache(c -> c.disable())
+            .addFilterAfter(accountSecurityFilter, org.springframework.security.web.csrf.CsrfFilter.class).build();
     }
 
     private static void failure(HttpServletRequest request, HttpServletResponse response, int status, String code, String message) throws IOException {

@@ -15,14 +15,20 @@ function WeightGroup({ title, values = {}, tags = false }) {
 
 export default function InterestDetails({ item, profile, sites = [] }) {
   const history = profile?.history || [];
+  const browsing = history.filter(row => row.eventType !== 'FAVORITE');
+  const favorites = history.filter(row => row.eventType === 'FAVORITE');
+  const records = rows => rows.map((row, index) => ({ id: `${row.siteId}:${row.productId}:${row.time}:${index}`, title: `商品 #${row.productId}`, caption: businessDateTime(row.time), fields: [
+    ['行为', row.eventType === 'FAVORITE' ? '收藏商品' : '浏览商品'],
+    ...(row.eventType === 'FAVORITE' ? [['状态', row.active === false ? '已取消（不计权重）' : '已收藏']] : []),
+    ['分类', row.category], ['标签', row.tags?.join('、')],
+  ] }));
   return <>
     <DetailFields fields={[[ '档案编号', item.id, true ], ['更新时间', businessDateTime(item.time)], ['关联站点数', sites.length]]} />
     <DetailSection title="兴趣分布"><div className="interest-distribution">
       <WeightGroup title="兴趣分类" values={profile?.weights?.categories} />
       <WeightGroup title="兴趣标签" values={profile?.weights?.tags} tags />
     </div></DetailSection>
-    <DetailSection title="浏览记录"><DetailRecords records={history.map((row, index) => ({ id: index, title: `商品 #${row.productId}`, caption: businessDateTime(row.time), fields: [
-      ['分类', row.category], ['标签', row.tags?.join('、')],
-    ] }))} empty="暂无浏览记录" /></DetailSection>
+    <DetailSection title={`浏览记录（${browsing.length}）`}><DetailRecords records={records(browsing)} empty="暂无浏览记录" /></DetailSection>
+    <DetailSection title={`收藏记录（${favorites.length}）`}><DetailRecords records={records(favorites)} empty="暂无收藏记录" /></DetailSection>
   </>;
 }

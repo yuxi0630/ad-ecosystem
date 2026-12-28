@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
-@Import({MediaConnectionController.class, com.adecosystem.connection.MediaRegistrationController.class})
+@Import({com.adecosystem.connection.MediaPositionController.class, MediaConnectionController.class, com.adecosystem.connection.MediaRegistrationController.class})
 public class AdPlatformConnectionConfig {
     @Bean
     com.adecosystem.connection.MediaRegistrationAuthorization mediaRegistrationAuthorization(

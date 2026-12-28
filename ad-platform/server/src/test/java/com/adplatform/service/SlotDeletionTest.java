@@ -33,7 +33,7 @@ class SlotDeletionTest {
     final OperationLogService audit = new OperationLogService(null, null, null) {
         @Override public void success(String module, String action, long id) { assertEquals("DELETE", action); }
     };
-    final SlotService service = new SlotService(dao, members, audit, ownership);
+    final SlotService service = new SlotService(dao, members, audit, ownership,null);
 
     @Test void publisherCanDeleteOwnSlotAndCannotDeleteItTwice() {
         service.delete("publisher", false, 1);

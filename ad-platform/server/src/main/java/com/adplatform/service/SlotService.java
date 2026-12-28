@@ -11,14 +11,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SlotService {
-    @org.springframework.beans.factory.annotation.Value("${NEWS_MEDIA_PUBLIC_URL:http://localhost:3003}")
-    private String newsUrl = "http://localhost:3003";
     public record Input(UUID siteId, String title, String positionCode, String status) {}
+    private final MediaPositionService catalog;
     private final DeliveryDao dao;
     private final MemberService members;
     private final OperationLogService audit;
     private final PublisherOwnershipService ownership;
-    public SlotService(DeliveryDao dao, MemberService members, OperationLogService audit, PublisherOwnershipService ownership) {
+    public SlotService(DeliveryDao dao, MemberService members, OperationLogService audit, PublisherOwnershipService ownership, MediaPositionService catalog) {
+        this.catalog = catalog;
         this.dao = dao;
         this.members = members;
         this.audit = audit;
@@ -31,12 +31,7 @@ public class SlotService {
 
     public List<AdPosition> positions(String user, boolean admin, UUID site) {
         if (!admin) site = own(user);
-        return site == null ? AdPosition.PRESETS : positionsForWebsite(dao.publisherWebsite(site));
-    }
-
-    public List<AdPosition> positionsForWebsite(String website) {
-        boolean news = website != null && PublisherOwnershipService.origin(website).equals(PublisherOwnershipService.origin(newsUrl));
-        return AdPosition.PRESETS.stream().filter(position -> news || !position.positionCode().equals("article-comments")).toList();
+        return site == null ? List.of() : catalog.positions(site);
     }
 
     @Transactional
@@ -44,12 +39,10 @@ public class SlotService {
         if (admin) throw error(HttpStatus.FORBIDDEN, "管理员仅可查看广告位，请由所属媒体操作");
         UUID site = own(user);
         if (site == null || !dao.publisherSite(site)) throw error(HttpStatus.CONFLICT, "媒体站点凭证未启用");
-        var position = AdPosition.find(input.positionCode());
-        if (position == null) throw error(HttpStatus.BAD_REQUEST, "请选择媒体预设展示位置");
+        var position = catalog.positions(site).stream().filter(p -> p.positionCode().equals(input.positionCode())).findFirst().orElse(null);
+        if (position == null) throw error(HttpStatus.BAD_REQUEST, "请选择媒体已配置的预留位置");
+        if (!"ACTIVE".equals(position.status()) && "ACTIVE".equals(input.status())) throw error(HttpStatus.CONFLICT, "媒体已停用该预留位置，请先在媒体后台启用");
         String code = position.positionCode();
-        if (code.equals("article-comments") && !positionsForWebsite(dao.publisherWebsite(site)).contains(position)) {
-            throw error(HttpStatus.BAD_REQUEST, "该媒体没有预设此展示位置");
-        }
         if (input.title() == null || input.title().isBlank() || input.title().length() > 100
                 || input.status() == null || !Set.of("ACTIVE", "DISABLED").contains(input.status())) {
             throw error(HttpStatus.BAD_REQUEST, "请填写广告位名称及状态");

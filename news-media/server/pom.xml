@@ -86,7 +86,8 @@
                             <compileSourceRoots>
                                 <compileSourceRoot>${project.basedir}/src/main/java</compileSourceRoot>
                                 <compileSourceRoot>${project.basedir}/../../shared/server/src/main/java</compileSourceRoot>
-                            </compileSourceRoots>
+                                <compileSourceRoot>${project.basedir}/../../shared/security/src/main/java</compileSourceRoot>
+                              </compileSourceRoots>
                         </configuration>
                     </execution>
                 </executions>

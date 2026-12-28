@@ -14,7 +14,7 @@ class AccountBrowseTest {
     final IdentityDao identities = mock(IdentityDao.class);
     final InterestDao events = mock(InterestDao.class);
     final ProductCatalogDao ads = mock(ProductCatalogDao.class);
-    final InterestService service = new InterestService(events,identities,ads,null,null,2,30);
+    final InterestService service = new InterestService(events,identities,ads,new tools.jackson.databind.ObjectMapper(),null,2,30);
     final UUID site = UUID.randomUUID(), local = UUID.randomUUID(), account = UUID.randomUUID(), event = UUID.randomUUID();
     final SignedSite shop = new SignedSite(1,site,"ADVERTISER","https://shop.example");
     final OffsetDateTime now = OffsetDateTime.now();
@@ -41,5 +41,46 @@ class AccountBrowseTest {
         when(identities.lockConsented(site,local,3)).thenReturn(true);
         assertThrows(ResponseStatusException.class,()->service.record(shop,event,local,1,now,null,3,0));
         verifyNoInteractions(events);
+    }
+
+    @Test void loggedInBrowseUpdatesOnlyAccountEvenWithValidCookie() {
+        UUID profile = AccountContactService.accountProfile(shop,account);
+        when(identities.lockAccountConsented(site,account,1)).thenReturn(true);
+        when(identities.lockAuthorized(profile)).thenReturn(true);
+        var product = mock(com.adplatform.dto.ProductRequests.CatalogProduct.class);
+        when(product.promotable()).thenReturn(true);
+        when(product.category()).thenReturn("科技");
+        when(product.tags()).thenReturn(List.of("耳机"));
+        when(ads.product(site,1)).thenReturn(product);
+        when(events.insert(eq(event),eq(profile),eq(profile),any())).thenReturn(true);
+        when(events.history(eq(profile),any())).thenReturn(List.of(new BrowseEvent(site,1,"科技",List.of("耳机"),now)));
+        service.record(shop,event,local,1,now,account,3,1);
+        verify(identities,never()).lockConsented(any(),any(),anyLong());
+        verify(identities,never()).resolve(any(),any());
+        verify(events).save(eq(profile),anyString(),anyString());
+        verify(events,times(1)).save(any(),anyString(),anyString());
+    }
+
+    @Test void invalidAccountCannotFallBackToAnonymousCollection() {
+        assertThrows(ResponseStatusException.class,()->service.record(shop,event,local,1,now,account,3,1));
+        verify(identities,never()).lockConsented(any(),any(),anyLong());
+        verifyNoInteractions(events,ads);
+    }
+
+    @Test void anonymousBrowseUpdatesOnlyMappedBrowser() {
+        UUID browser = UUID.randomUUID();
+        when(identities.lockConsented(site,local,3)).thenReturn(true);
+        when(identities.resolve(site,local)).thenReturn(browser);
+        when(identities.lockAuthorized(browser)).thenReturn(true);
+        var product = mock(com.adplatform.dto.ProductRequests.CatalogProduct.class);
+        when(product.promotable()).thenReturn(true);
+        when(product.category()).thenReturn("科技");
+        when(product.tags()).thenReturn(List.of("耳机"));
+        when(ads.product(site,1)).thenReturn(product);
+        when(events.insert(eq(event),eq(browser),isNull(),any())).thenReturn(true);
+        when(events.history(eq(browser),any())).thenReturn(List.of(new BrowseEvent(site,1,"科技",List.of("耳机"),now)));
+        service.record(shop,event,local,1,now,null,3,0);
+        verify(events).save(eq(browser),anyString(),anyString());
+        verify(identities,never()).ensureProfile(any());
     }
 }

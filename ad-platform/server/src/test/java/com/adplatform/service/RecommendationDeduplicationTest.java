@@ -15,6 +15,7 @@ class RecommendationDeduplicationTest {
     List<Long> randomPool = List.of();
     List<BrowseEvent> history = List.of(new BrowseEvent(site, 1, "科技", List.of(), OffsetDateTime.now()));
     Map<String, Double> categories = Map.of();
+    long firstClicks, secondClicks, firstImpressions, secondImpressions;
     final DeliveryDao dao = new DeliveryDao(null) {
         @Override public AdSlot slot(UUID site, String code) {
             return new AdSlot(1, site, code, "广告位", "信息流", "600×300", "ACTIVE");
@@ -43,7 +44,8 @@ class RecommendationDeduplicationTest {
 
     DeliveryDao.Candidate candidate(long id) {
         return new DeliveryDao.Candidate(id, site, id, "广告", "介绍", "/image.jpg", "https://shop.example/item",
-            id == 1 ? "科技" : "生活", id == 1 ? Set.of() : Set.of("家居"), "CPM", id == 1 ? BigDecimal.TEN : BigDecimal.ONE, 0, 0);
+            id == 1 ? "科技" : "生活", id == 1 ? Set.of() : Set.of("家居"), "CPM", id == 1 ? BigDecimal.TEN : BigDecimal.ONE,
+            id == 1 ? firstImpressions : secondImpressions, id == 1 ? firstClicks : secondClicks);
     }
 
     RecommendationService.Match request(Set<Long> excluded) {
@@ -92,5 +94,30 @@ class RecommendationDeduplicationTest {
         history = List.of(new BrowseEvent(UUID.randomUUID(), 99, "其他", List.of("家居"), OffsetDateTime.now()));
         assertEquals(2, request(Set.of()).adId());
         assertEquals(0, randomSelections);
+    }
+
+    @Test void noInterestPrioritizesPopularAdsBeforeRandomColdInventory() {
+        history = List.of();
+        firstClicks = 3;
+        secondImpressions = 100;
+        assertEquals(1,request(Set.of()).adId());
+        assertEquals(List.of(1L),randomPool);
+        assertEquals(2,request(Set.of(1L)).adId());
+        assertEquals(List.of(2L),randomPool);
+    }
+
+    @Test void popularityUsesImpressionsToBreakClickTiesAndRandomizesEqualPopularity() {
+        history = List.of();
+        firstImpressions = 10;
+        assertEquals(1,request(Set.of()).adId());
+        secondImpressions = 10;
+        assertEquals(2,request(Set.of()).adId());
+        assertEquals(List.of(1L,2L),randomPool);
+    }
+
+    @Test void personalInterestStillWinsOverPopularInventory() {
+        secondClicks = 100;
+        assertEquals(1,request(Set.of()).adId());
+        assertEquals(0,randomSelections);
     }
 }

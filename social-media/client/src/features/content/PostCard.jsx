@@ -2,6 +2,7 @@ import { useState } from 'react';
 import CommentSection from './CommentSection.jsx';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
+import PostMenu from './PostMenu.jsx';
 export default function PostCard({ post, expanded = false, reaction = {}, onToggle, onShare, activity }) {
   const [commentsOpen, setCommentsOpen] = useState(expanded);
   const comments = activity.comments.filter(comment => comment.postId === post.id);
@@ -19,6 +20,7 @@ export default function PostCard({ post, expanded = false, reaction = {}, onTogg
           aria-label={post.publishedAt + ' · 查看动态详情'}>{post.publishedAt}</Link>}</small>
       </div>
       <Link className="category-chip" to={'/?category=' + encodeURIComponent(post.category)}><Icon name="topic" size={14} />{post.category}</Link>
+      {activity.user?.id === post.ownerId && <PostMenu onDelete={() => activity.removePost(post.id)} />}
     </div>
     <div className="post-content">
       {showTitle && <h2>{expanded ? post.title : <Link to={detailUrl}>{post.title}</Link>}</h2>}
