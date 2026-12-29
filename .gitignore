@@ -5,6 +5,7 @@
 *.key
 *.pem
 *.p12
+/*/client/**/*.local
 
 # Dependencies, build output and local caches
 node_modules/
@@ -13,6 +14,21 @@ dist-ssr/
 target/
 .cache/
 *.log
+/*/client/**/logs
+/*/client/**/npm-debug.log*
+/*/client/**/yarn-debug.log*
+/*/client/**/yarn-error.log*
+/*/client/**/pnpm-debug.log*
+/*/client/**/lerna-debug.log*
+
+# Maven and generated server files
+/*/server/**/HELP.md
+/*/server/.mvn/wrapper/maven-wrapper.jar
+/*/server/**/build/
+!/*/server/**/src/main/**/build/
+!/*/server/**/src/test/**/build/
+!/*/server/**/src/main/**/target/
+!/*/server/**/src/test/**/target/
 
 # Local IDE and OS files
 .idea/
@@ -21,3 +37,25 @@ target/
 .DS_Store
 Thumbs.db
 **/logs/
+/*/client/**/*.suo
+/*/client/**/*.ntvs*
+/*/client/**/*.njsproj
+/*/client/**/*.sln
+/*/client/**/*.sw?
+/*/server/**/.apt_generated
+/*/server/**/.classpath
+/*/server/**/.factorypath
+/*/server/**/.project
+/*/server/**/.settings
+/*/server/**/.springBeans
+/*/server/**/.sts4-cache
+/*/server/**/*.iws
+/*/server/**/*.ipr
+/*/server/nbproject/private/
+/*/server/nbbuild/
+/*/server/nbdist/
+/*/server/.nb-gradle/
+
+# Local database exports (store operational backups outside the source tree)
+/backups/
+*.dump

@@ -1,3 +1,4 @@
+import ModerationNotice from '../../../../../shared/ui/ModerationNotice.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import DeleteCommentButton from '../../../../../shared/ui/DeleteCommentButton.jsx';
@@ -37,6 +38,7 @@ export default function CommentSection({ postId, comments, activity }) {
         <ul className="comment-list">
           {comments.map(comment => (
             <li key={comment.id}>
+              {comment.hidden && <ModerationNotice kind="评论" />}
               <div className="comment-meta discussion-meta">
                 <strong>{comment.ownerId && comment.ownerId === activity.user?.id ? activity.profile.name : comment.author || '拾光访客'}</strong>
                 <time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('zh-CN')}</time>

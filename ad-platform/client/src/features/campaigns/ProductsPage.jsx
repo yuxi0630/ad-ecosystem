@@ -43,7 +43,7 @@ export default function ProductsPage() {
         {categories.map(name => <option key={name} value={name}>{name}</option>)}
       </select></label>
       <label>商品状态<select aria-label="商品状态" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
-        <option value="">全部商品</option><option value="on">已上架</option><option value="off">已下架或删除</option>
+        <option value="">全部商品</option><option value="on">已上架</option><option value="off">已下架</option>
       </select></label>
     </div>
     <section className="card" aria-label="选择广告商品" aria-busy={loading}>
@@ -57,7 +57,7 @@ export default function ProductsPage() {
             </span>
             <div><strong>{product.name || '商品 #' + product.productId}</strong><small>#{product.productId}</small></div>
           </div></td>
-          <td>{product.category}</td><td>{product.promotable ? '已上架' : '已下架或删除'}</td>
+          <td>{product.category}</td><td>{product.promotable ? '已上架' : '已下架'}</td>
           <td>{product.promotable ? advertised.has(product.productId) ? '已创建广告' :
             <button disabled={ads.loading} onClick={() => { setNotice(''); setSelected(product); }}>创建广告</button>
             : '暂不可推广'}</td>

@@ -7,13 +7,15 @@ import java.time.OffsetDateTime;
 import java.util.*;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class CatalogSyncService {
     public record Snapshot(long productId, String category, List<String> tags, String targetUrl,
-                           boolean promotable, OffsetDateTime version, String name, String description, String imageUrl) {}
+                           boolean promotable, OffsetDateTime version, String name, String description, String imageUrl,
+                           boolean deleted) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(CatalogSyncService.class);
     private final ProductDao products;
@@ -35,7 +37,7 @@ public class CatalogSyncService {
     public Snapshot snapshot(Product product) {
         return new Snapshot(product.id(), product.category(), product.tags(),
             publicUrl.resolve("/products/" + product.id()).toString(), product.status().equals("ON_SHELF"), product.version(),
-            product.name(), product.description(), publicImage(product.imageUrl()));
+            product.name(), product.description(), publicImage(product.imageUrl()), product.status().equals("DELETED"));
     }
 
     public enum Result { DONE, MORE, WAITING, RETRY }
@@ -49,7 +51,11 @@ public class CatalogSyncService {
         for (var product : pending) {
             MDC.put("traceId", UUID.randomUUID().toString());
             try {
-                platform.call("PUT", "/api/site/products", snapshot(product), credential);
+                var snapshot = snapshot(product);
+                var result = platform.call("PUT", "/api/site/products", snapshot, credential);
+                if (snapshot.deleted() && !result.path("deletionProcessed").asBoolean()) {
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "广告平台尚未确认商品删除");
+                }
                 products.synced(product.id(), product.version(), credential.apiKey());
             } catch (ResponseStatusException e) {
                 LOG.warn("catalog sync deferred product={} status={}", product.id(), e.getStatusCode().value());

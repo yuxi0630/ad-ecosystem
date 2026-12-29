@@ -10,6 +10,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MemberDao {
 
+  private static final String MEMBER_SELECT = """
+    SELECT m.*, a.role AS member_type FROM members m JOIN accounts a ON a.id=m.account_id
+    """;
   private final JdbcTemplate db;
 
   public MemberDao(JdbcTemplate db) {
@@ -20,12 +23,11 @@ public class MemberDao {
     return rows.isEmpty() ? null : rows.getFirst();
   }
 
-  public void createMember(long id, String role, Application a) {
+  public void createMember(long id, Application a) {
     db.update(
-      "INSERT INTO members(account_id,member_name,member_type,website_name,website_url) VALUES (?,?,?,?,?)",
+      "INSERT INTO members(account_id,member_name,website_name,website_url) VALUES (?,?,?,?)",
       id,
       a.websiteName(),
-      role,
       a.websiteName(),
       a.websiteUrl()
     );
@@ -34,7 +36,7 @@ public class MemberDao {
   public Member own(long id) {
     return first(
       db.query(
-        "SELECT * FROM members WHERE account_id=?",
+        MEMBER_SELECT + "WHERE m.account_id=?",
         DataClassRowMapper.newInstance(Member.class),
         id
       )
@@ -44,7 +46,7 @@ public class MemberDao {
   public Member member(long id, boolean lock) {
     return first(
       db.query(
-        "SELECT * FROM members WHERE id=?" + (lock ? " FOR UPDATE" : ""),
+        MEMBER_SELECT + "WHERE m.id=?" + (lock ? " FOR UPDATE OF m" : ""),
         DataClassRowMapper.newInstance(Member.class),
         id
       )
@@ -53,7 +55,7 @@ public class MemberDao {
 
   public List<Member> members(String name, String type, String state) {
     return db.query(
-      "SELECT * FROM members WHERE member_name ILIKE ? AND (?='' OR member_type=?) AND (?='' OR review_status=?) ORDER BY created_at DESC LIMIT 500",
+      MEMBER_SELECT + "WHERE m.member_name ILIKE ? AND (?='' OR a.role=?) AND (?='' OR m.review_status=?) ORDER BY m.created_at DESC LIMIT 500",
       DataClassRowMapper.newInstance(Member.class),
       "%" + name + "%",
       type,

@@ -58,18 +58,25 @@ public class SocialService {
 
     public List<String> categories() { return dao.categories(); }
     public List<Post> posts() { return dao.posts(); }
-    public List<Comment> comments() { return dao.comments(); }
+    public List<Comment> commentsForViewer(String username) { return dao.commentsForViewer(username == null ? 0 : require(username).id()); }
+    public List<Post> ownPosts(String username) { return dao.ownPosts(require(username).id()); }
+
+    public Post postForViewer(long id, String username) {
+        var post = dao.postForViewer(id, username == null ? 0 : require(username).id());
+        if (post == null) throw error(HttpStatus.NOT_FOUND, "动态不存在");
+        return post;
+    }
+
+    public Image imageForViewer(long id, String username) {
+        var image = dao.imageForViewer(id, username == null ? 0 : require(username).id());
+        if (image == null) throw error(HttpStatus.NOT_FOUND, "图片不存在");
+        return image;
+    }
 
     public Post post(long id) {
         var post = dao.post(id);
         if (post == null) throw error(HttpStatus.NOT_FOUND, "动态不存在");
         return post;
-    }
-
-    public Image image(long id) {
-        var image = dao.image(id);
-        if (image == null) throw error(HttpStatus.NOT_FOUND, "图片不存在");
-        return image;
     }
 
     @Transactional

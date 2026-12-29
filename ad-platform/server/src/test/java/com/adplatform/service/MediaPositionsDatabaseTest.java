@@ -45,7 +45,7 @@ class MediaPositionsDatabaseTest {
                 var ddl=Files.readString(Path.of("src/main/resources/schema.sql"));db.execute(ddl);db.execute(ddl);
                 UUID site=UUID.randomUUID();
                 db.update("INSERT INTO accounts(id,username,password_hash,role) VALUES(1,'media','unused','PUBLISHER')");
-                db.update("INSERT INTO members(id,account_id,member_name,member_type,website_name,website_url,review_status) VALUES(1,1,'media','PUBLISHER','media','https://media.example','APPROVED')");
+                db.update("INSERT INTO members(id,account_id,member_name,website_name,website_url,review_status) VALUES(1,1,'media','media','https://media.example','APPROVED')");
                 db.update("INSERT INTO site_credentials(member_id,site_id,api_key,secret_ciphertext,status) VALUES(1,?,'key','unused','ACTIVE')",site);
                 db.update("INSERT INTO publisher_connections(member_id,api_key) VALUES(1,'key')");
                 db.update("INSERT INTO publisher_registration_consents(request_id,member_id,origin,token_hash,token_ciphertext) VALUES(?,1,'https://media.example','unused','encrypted')",grant);

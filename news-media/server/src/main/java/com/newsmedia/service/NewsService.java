@@ -31,7 +31,10 @@ public class NewsService {
         return article;
     }
 
-    public List<Comment> comments(long articleId) { return readers.comments(articleId); }
+    public List<Comment> commentsForViewer(long articleId, String username) {
+        var reader = username == null ? null : accounts.find(username);
+        return readers.commentsForViewer(articleId, reader == null ? 0 : reader.id());
+    }
 
     public void deleteComment(long id, String username) {
         var reader = username == null ? null : accounts.find(username);
@@ -46,7 +49,7 @@ public class NewsService {
         if (!readers.addComment(articleId, reader.id(), body.strip())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "新闻不存在");
         }
-        return comments(articleId);
+        return commentsForViewer(articleId, username);
     }
 }
 

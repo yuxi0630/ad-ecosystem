@@ -6,6 +6,7 @@ export function useResource(path, refreshKey) {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!path) return;
     let active = true;
     getData(path).then(result => {
       if (active) setData(result);

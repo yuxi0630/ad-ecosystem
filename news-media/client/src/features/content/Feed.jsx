@@ -57,6 +57,12 @@ export default function Feed({ detail = false, user }) {
     if (key === 'page') window.scrollTo(0, 0);
   }
 
+  function clearFilters() {
+    const next = new URLSearchParams(params);
+    ['q', 'category', 'page'].forEach(key => next.delete(key));
+    setParams(next);
+  }
+
   return <div className="news-content-layout">
     <section className="news-results" aria-labelledby="news-results-title">
       <AdCard slot="banner" category={category} />
@@ -66,12 +72,18 @@ export default function Feed({ detail = false, user }) {
           <option value="new">最新发布</option><option value="popular">阅读最多</option><option value="old">最早发布</option>
         </select>
       </div>
-      {query && <p className="search-result">“{query}” · {rows.length} 条资讯 <button onClick={() => filter('q', '')}>清除搜索</button></p>}
+      {query && <div className="search-result"><p>关键词 <strong>“{query}”</strong><span>共 {rows.length} 条资讯</span></p>
+        <button type="button" onClick={() => filter('q', '')}>清除搜索</button></div>}
       {rows.slice((page - 1) * pageSize, page * pageSize).map((article, index) => <Fragment key={article.id}>
         <NewsRow article={article} />
         {index === 2 && <AdCard slot="feed" category={category} />}
       </Fragment>)}
-      {!rows.length && <p className="empty">没有找到相关新闻。</p>}
+      {!rows.length && <section className="news-no-results" aria-labelledby="news-no-results-title">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg>
+        <h2 id="news-no-results-title">没有找到相关新闻</h2>
+        <p>{query ? '试试更简短的关键词，或浏览全部资讯。' : '当前栏目暂无资讯，可以先看看其他内容。'}</p>
+        <button type="button" onClick={clearFilters}>浏览全部资讯 <span aria-hidden="true">→</span></button>
+      </section>}
       {pages > 1 && <nav className="pagination" aria-label="资讯分页">
         <button disabled={page <= 1} onClick={() => filter('page', String(page - 1))}>上一页</button>
         <span>{page} / {pages}</span>

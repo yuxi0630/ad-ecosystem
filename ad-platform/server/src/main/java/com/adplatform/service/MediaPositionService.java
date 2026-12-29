@@ -37,7 +37,7 @@ public class MediaPositionService {
                 JOIN members m ON m.id=c.member_id JOIN accounts a ON a.id=m.account_id
                 JOIN publisher_registration_consents r ON r.member_id=m.id
                 JOIN publisher_connections p ON p.member_id=m.id AND p.api_key=c.api_key
-                WHERE c.site_id=? AND c.status='ACTIVE' AND m.member_type='PUBLISHER' AND m.status='ACTIVE'
+                WHERE c.site_id=? AND c.status='ACTIVE' AND a.role='PUBLISHER' AND m.status='ACTIVE'
                 AND m.review_status='APPROVED' AND a.status='ACTIVE' AND r.positions_allowed AND r.token_ciphertext IS NOT NULL
                 """,site);
             if(grants.isEmpty()) throw new IllegalStateException("No current grant");
@@ -104,8 +104,9 @@ public class MediaPositionService {
     public void synchronize() {
         for(UUID site:db.queryForList("""
             SELECT c.site_id FROM site_credentials c JOIN members m ON m.id=c.member_id
+            JOIN accounts a ON a.id=m.account_id
             JOIN publisher_connections p ON p.member_id=m.id AND p.api_key=c.api_key
-            WHERE c.status='ACTIVE' AND m.member_type='PUBLISHER' AND m.status='ACTIVE' AND m.review_status='APPROVED'
+            WHERE c.status='ACTIVE' AND a.role='PUBLISHER' AND m.status='ACTIVE' AND m.review_status='APPROVED'
             """,UUID.class)) {
             try { refresh(site); }
             catch(ResponseStatusException error) { org.slf4j.LoggerFactory.getLogger(getClass()).warn("Media positions sync deferred site={}",site); }

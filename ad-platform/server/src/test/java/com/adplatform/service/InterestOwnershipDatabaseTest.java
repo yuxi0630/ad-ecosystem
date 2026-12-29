@@ -30,8 +30,8 @@ class InterestOwnershipDatabaseTest {
                 UUID site=UUID.randomUUID(),browser=UUID.randomUUID(),account=UUID.randomUUID(),onlyAccountBrowser=UUID.randomUUID();
                 db.update("INSERT INTO accounts(id,username,password_hash,role) VALUES(1,'test','unused','ADVERTISER')");
                 db.update("""
-                    INSERT INTO members(id,account_id,member_name,member_type,website_name,website_url)
-                    VALUES(1,1,'test','ADVERTISER','test','https://shop.example')
+                    INSERT INTO members(id,account_id,member_name,website_name,website_url)
+                    VALUES(1,1,'test','test','https://shop.example')
                     """);
                 db.update("INSERT INTO site_credentials(member_id,site_id,api_key,secret_ciphertext,status) VALUES(1,?,'test','unused','ACTIVE')",site);
                 for(UUID id:List.of(browser,account,onlyAccountBrowser)) {

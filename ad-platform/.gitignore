@@ -1,7 +1,0 @@
-client/node_modules/
-client/dist/
-server/target/
-.env
-.env.*
-!.env.example
-client/.cache/

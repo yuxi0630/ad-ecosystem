@@ -26,8 +26,8 @@ public class NewsController {
     public ApiResult<?> categories() { return ApiResult.success(service.categories()); }
 
     @GetMapping("/articles/{id}/comments")
-    public ApiResult<?> comments(@PathVariable long id) {
-        return ApiResult.success(service.comments(id));
+    public ApiResult<?> comments(@PathVariable long id, Principal principal) {
+        return ApiResult.success(service.commentsForViewer(id, principal == null ? null : principal.getName()));
     }
 
     @PostMapping("/articles/{id}/comments")

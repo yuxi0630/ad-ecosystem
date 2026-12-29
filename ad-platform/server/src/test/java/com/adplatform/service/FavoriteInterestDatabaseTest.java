@@ -31,13 +31,13 @@ class FavoriteInterestDatabaseTest {
             var shop=new SignedSite(1,site,"ADVERTISER","https://shop.example");
             UUID profile=AccountContactService.accountProfile(shop,account);
             db.update("INSERT INTO accounts(id,username,password_hash,role) VALUES(1,'test','unused','ADVERTISER')");
-            db.update("INSERT INTO members(id,account_id,member_name,member_type,website_name,website_url) VALUES(1,1,'test','ADVERTISER','test','https://shop.example')");
+            db.update("INSERT INTO members(id,account_id,member_name,website_name,website_url) VALUES(1,1,'test','test','https://shop.example')");
             db.update("INSERT INTO site_credentials(member_id,site_id,api_key,secret_ciphertext,status) VALUES(1,?,'test','unused','ACTIVE')",site);
             db.update("INSERT INTO platform_visitors(id) VALUES(?)",profile);
             var identity=mock(IdentityDao.class);when(identity.lockAccountConsented(site,account,1)).thenReturn(true);when(identity.lockAuthorized(profile)).thenReturn(true);
             var catalog=new ProductCatalogDao(db);var now=OffsetDateTime.now();
-            catalog.catalog(site,new CatalogProduct(1,"browse",List.of("browse"),"https://shop.example/products/1",true,now,"browse","test","https://shop.example/1.jpg"));
-            catalog.catalog(site,new CatalogProduct(2,"favorite",List.of("favorite"),"https://shop.example/products/2",true,now,"favorite","test","https://shop.example/2.jpg"));
+            catalog.catalog(site,new CatalogProduct(1,"browse",List.of("browse"),"https://shop.example/products/1",true,now,"browse","test","https://shop.example/1.jpg",false));
+            catalog.catalog(site,new CatalogProduct(2,"favorite",List.of("favorite"),"https://shop.example/products/2",true,now,"favorite","test","https://shop.example/2.jpg",false));
             var dao=new InterestDao(db);var service=new InterestService(dao,identity,catalog,new ObjectMapper(),null,2,30);
             var transaction=new TransactionTemplate(new DataSourceTransactionManager(source));UUID favoriteEvent=UUID.randomUUID();
             transaction.executeWithoutResult(status->{

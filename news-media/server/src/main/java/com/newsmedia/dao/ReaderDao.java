@@ -20,9 +20,9 @@ public class ReaderDao {
         WHERE login_enabled AND registration_recipient IS NOT NULL AND NOT registration_contact_published
         """;
     public record Account(Reader reader, String passwordHash, UUID advertisingSubject) {}
-    public record Comment(long id, String author, String body, OffsetDateTime createdAt, long ownerId) {}
+    public record Comment(long id, String author, String body, OffsetDateTime createdAt, long ownerId, boolean hidden) {}
     public record Profile(long id, String username, String nickname, String contactChannel, String contact) {}
-    public record OwnComment(long id, long articleId, String title, String body, OffsetDateTime createdAt) {}
+    public record OwnComment(long id, long articleId, String title, String body, OffsetDateTime createdAt, boolean hidden) {}
 
     public boolean changePassword(long id, String oldHash, String newHash) {
         return db.update("UPDATE users SET password_hash=? WHERE id=? AND password_hash=? AND login_enabled", newHash, id, oldHash) == 1;
@@ -43,11 +43,11 @@ public class ReaderDao {
 
     public List<OwnComment> ownComments(String username) {
         return db.query("""
-            SELECT c.id,c.article_id,a.title,c.body,c.created_at FROM article_comments c
+            SELECT c.id,c.article_id,a.title,c.body,c.created_at,(c.admin_hidden OR a.admin_hidden) AS hidden FROM article_comments c
             JOIN users u ON u.id=c.user_id JOIN articles a ON a.id=c.article_id
-            WHERE u.username=? AND u.login_enabled AND NOT a.archived ORDER BY c.created_at DESC,c.id DESC LIMIT 50
+            WHERE u.username=? AND u.login_enabled AND NOT a.archived AND NOT a.is_test_data AND NOT u.is_test_account ORDER BY c.created_at DESC,c.id DESC LIMIT 50
             """, (rs, row) -> new OwnComment(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4),
-                rs.getObject(5, OffsetDateTime.class)), username);
+                rs.getObject(5, OffsetDateTime.class),rs.getBoolean("hidden")), username);
     }
 
     public Account account(String username) {
@@ -116,13 +116,14 @@ public class ReaderDao {
             """, username, passwordHash, contact.channel(), contact.normalizedRecipient()) == 1;
     }
 
-    public List<Comment> comments(long article) {
+    public List<Comment> commentsForViewer(long article, long viewer) {
         return db.query("""
-            SELECT c.id,COALESCE(u.display_name,u.username) AS author,c.body,c.created_at,c.user_id
+            SELECT c.id,COALESCE(u.display_name,u.username) AS author,c.body,c.created_at,c.user_id,c.admin_hidden AS hidden
             FROM article_comments c JOIN users u ON u.id=c.user_id
-            JOIN articles a ON a.id=c.article_id WHERE c.article_id=? AND NOT a.archived ORDER BY c.created_at DESC,c.id DESC
+            JOIN articles a ON a.id=c.article_id WHERE c.article_id=? AND NOT a.archived AND NOT a.admin_hidden AND NOT a.is_test_data
+            AND (NOT c.admin_hidden OR c.user_id=?) AND NOT u.is_test_account ORDER BY c.created_at DESC,c.id DESC
             """, (rs, row) -> new Comment(rs.getLong("id"), rs.getString("author"), rs.getString("body"),
-                rs.getObject("created_at", OffsetDateTime.class), rs.getLong("user_id")), article);
+                rs.getObject("created_at", OffsetDateTime.class), rs.getLong("user_id"), rs.getBoolean("hidden")), article, viewer);
     }
 
     public boolean deleteComment(long id, long owner) {
@@ -132,7 +133,7 @@ public class ReaderDao {
     public boolean addComment(long article, long user, String body) {
         return db.update("""
             INSERT INTO article_comments(article_id,user_id,body)
-            SELECT id,?,? FROM articles WHERE id=? AND NOT archived
+            SELECT id,?,? FROM articles WHERE id=? AND NOT archived AND NOT admin_hidden AND NOT is_test_data
             """, user, body, article) == 1;
     }
 }

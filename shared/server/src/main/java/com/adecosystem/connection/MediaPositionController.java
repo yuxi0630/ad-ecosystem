@@ -43,9 +43,9 @@ public class MediaPositionController {
         if(!existing.isEmpty() && !input.mountPoint().equals(existing.getFirst().get("mount_point"))) throw bad("已有位置的页面绑定不可修改");
         if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM media_ad_positions WHERE mount_point=? AND code<>?)",Boolean.class,input.mountPoint(),code))) throw bad("该页面位置已配置，请编辑现有预留位置");
         db.update("""
-            INSERT INTO media_ad_positions(code,name,mount_point,format,size,status) VALUES(?,?,?,?,?,?)
-            ON CONFLICT(code) DO UPDATE SET name=excluded.name,format=excluded.format,size=excluded.size,status=excluded.status
-            """,code,input.name().trim(),input.mountPoint(),input.format(),presetSize,input.status());
+            INSERT INTO media_ad_positions(code,name,mount_point,status) VALUES(?,?,?,?)
+            ON CONFLICT(code) DO UPDATE SET name=excluded.name,status=excluded.status
+            """,code,input.name().trim(),input.mountPoint(),input.status());
         db.update("UPDATE media_position_catalog SET version=version+1 WHERE id=1");
         return reply(Map.of("saved",true));
     }
@@ -64,7 +64,10 @@ public class MediaPositionController {
             "version",db.queryForObject("SELECT version FROM media_position_catalog WHERE id=1",Long.class),"positions",rows())));
     }
     private List<Map<String,Object>> rows() {
-        return db.queryForList("SELECT code AS \"positionCode\",name,mount_point AS \"mountPoint\",format,size,status FROM media_ad_positions ORDER BY code");
+        return db.queryForList("""
+            SELECT p.code AS "positionCode",p.name,p.mount_point AS "mountPoint",m.format,m.size,p.status
+            FROM media_ad_positions p JOIN media_position_mounts m ON m.code=p.mount_point ORDER BY p.code
+            """);
     }
     private static Map<String,Object> reply(Object data) { return Map.of("code","SUCCESS","data",data); }
     private static ResponseStatusException bad(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST,message); }

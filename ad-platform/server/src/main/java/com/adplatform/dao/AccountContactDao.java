@@ -36,8 +36,8 @@ public class AccountContactDao {
                 AND shop_auth.account_subject=shop.account_subject AND shop_auth.advertising_allowed
             JOIN platform_visitors v ON v.id=shop.profile_id AND v.authorized
             JOIN site_credentials c ON c.site_id=shop.site_id AND c.status='ACTIVE'
-            JOIN members m ON m.id=c.member_id AND m.member_type='ADVERTISER' AND m.status='ACTIVE' AND m.review_status='APPROVED'
-            JOIN accounts a ON a.id=m.account_id AND a.status='ACTIVE'
+            JOIN members m ON m.id=c.member_id AND m.status='ACTIVE' AND m.review_status='APPROVED'
+            JOIN accounts a ON a.id=m.account_id AND a.role='ADVERTISER' AND a.status='ACTIVE'
             WHERE media.site_id=? AND media.account_subject=? LIMIT 2
             """.formatted(contactTable, contactTable), (rs, row) -> rs.getObject(1, UUID.class), site, account);
         return profiles.size() == 1 ? profiles.getFirst() : null;

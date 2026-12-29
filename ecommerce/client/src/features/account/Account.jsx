@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useShopSession } from '../../hooks/useShopSession.js';
 import { mutate } from '../../api/business.js';
+import { loginDestination } from '../../loginDestination.js';
 import '../../../../../shared/ui/password-visibility.css';
 
 export default function Account({ register = false }) {
@@ -30,7 +31,7 @@ export default function Account({ register = false }) {
       } else {
         const account = await login(fields);
         const target=location.state?.from || new URLSearchParams(location.search).get('returnTo');
-        navigate(account.role === 'MERCHANT' ? '/merchant' : typeof target==='string' && target.startsWith('/') && !target.startsWith('//') ? target : '/', { replace: true });
+        navigate(loginDestination(target, account.role), { replace: true });
       }
     } catch (err) {
       setError(err.message);

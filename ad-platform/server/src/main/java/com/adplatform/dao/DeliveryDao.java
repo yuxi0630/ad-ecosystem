@@ -29,7 +29,8 @@ public class DeliveryDao {
     public UUID publisherSite(long memberId) {
         return db.query("""
             SELECT c.site_id FROM site_credentials c JOIN members m ON m.id=c.member_id
-            WHERE c.member_id=? AND c.status='ACTIVE' AND m.member_type='PUBLISHER'
+            JOIN accounts a ON a.id=m.account_id
+            WHERE c.member_id=? AND c.status='ACTIVE' AND a.role='PUBLISHER'
               AND m.status='ACTIVE' AND m.review_status='APPROVED'
             """, (rs,r) -> rs.getObject(1, UUID.class), memberId).stream().findFirst().orElse(null);
     }
@@ -38,7 +39,7 @@ public class DeliveryDao {
         return Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM site_credentials c JOIN members m ON m.id=c.member_id
             JOIN accounts a ON a.id=m.account_id WHERE c.site_id=? AND c.status='ACTIVE'
-            AND m.member_type='PUBLISHER' AND m.status='ACTIVE' AND m.review_status='APPROVED' AND a.status='ACTIVE')
+            AND a.role='PUBLISHER' AND m.status='ACTIVE' AND m.review_status='APPROVED' AND a.status='ACTIVE')
             """, Boolean.class, site));
     }
 

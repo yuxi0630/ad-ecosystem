@@ -29,7 +29,7 @@ class ProductCatalogServiceTest {
 
     CatalogProduct product(String target) {
         return new CatalogProduct(42, " 数码 ", List.of(" Wireless ", "wireless"), target,
-            true, now, "耳机", "商品说明", "http://localhost:3001/image.jpg");
+            true, now, "耳机", "商品说明", "http://localhost:3001/image.jpg", false);
     }
 
     @Test void synchronizationNormalizesProductBeforeCheckingAffectedAds() {
@@ -47,6 +47,15 @@ class ProductCatalogServiceTest {
             product("http://another.example/products/42")));
         assertEquals(400, failure.getStatusCode().value());
         verifyNoInteractions(products, ads);
+    }
+
+    @Test void deletedProductIsStoredAsUnavailableAndItsAdsArePaused() {
+        var target = "http://localhost:3001/products/42";
+        catalog.catalog(new SignedSite(7, site, "ADVERTISER", "http://localhost:3001"),
+            new CatalogProduct(42, "数码", List.of("无线"), target, true, now, null, null, null, true));
+        var order = inOrder(products, ads);
+        order.verify(products).catalog(eq(site), argThat(product -> product.deleted() && !product.promotable()));
+        order.verify(ads).pauseUnavailableProduct(site, 42);
     }
 
     @Test void failedAdCreationRollsBackTheTransactionThatAssociatesItsProduct() {

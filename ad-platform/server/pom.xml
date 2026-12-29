@@ -63,15 +63,21 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <executions><execution><id>default-compile</id><configuration><compileSourceRoots>
-                    <compileSourceRoot>${project.basedir}/src/main/java</compileSourceRoot>
-                    <compileSourceRoot>${project.basedir}/../../shared/security/src/main/java</compileSourceRoot>
-                </compileSourceRoots></configuration></execution></executions>
-                <configuration>
-                    <release>${java.version}</release>
-                </configuration>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>shared-java-sources</id>
+                        <phase>generate-sources</phase>
+                        <goals><goal>add-source</goal></goals>
+                        <configuration>
+                            <sources>
+                                <source>${project.basedir}/../../shared/security/src/main/java</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

@@ -1,16 +1,60 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { request } from '../../api/request.js';
-import { useOperationLogs } from '../../hooks/useOperationLogs.js';
 import Badge from '../../components/Badge.jsx';
 import DateField from '../../components/DateField.jsx';
 import { businessDateTime } from '../../utils.js';
 import { labels } from '../../constants.js';
 import { BusinessDialog } from '../../components/BusinessDialog.jsx';
 import { DetailFields } from '../../components/DetailFields.jsx';
-import { logModules, logActions, allLogActions, logModuleLabel, logActionLabel, logTargetLabel, logOperatorLabel } from './operationLogLabels.js';
 import './operation-logs.css';
 
 const results = { SUCCESS: '成功', FAILURE: '失败' };
+
+const logModules = {
+  ADS: '广告管理', MEMBERS: '会员管理', SLOTS: '广告位管理',
+  PRODUCTS: '商品管理', CREDENTIALS: '站点凭证', INTEREST: '兴趣档案',
+};
+
+const logActions = {
+  ADS: { CREATE: '创建广告', EDIT: '编辑广告', SUBMIT: '提交审核', REVIEW_APPROVED: '通过广告审核', REVIEW_REJECTED: '驳回广告', DELIVERY_ACTIVE: '启动投放', DELIVERY_PAUSED: '暂停投放', DELIVERY_FINISHED: '投放到期结束', DELETE: '删除广告', SITE_WITHDRAW: '撤回广告申请' },
+  MEMBERS: { RESUBMIT: '重新提交入驻申请', REVIEW_APPROVED: '通过入驻审核', REVIEW_REJECTED: '驳回入驻申请', MEMBER_ACTIVE: '启用会员', MEMBER_DISABLED: '停用会员', ACCOUNT_ACTIVE: '启用账号', ACCOUNT_DISABLED: '停用账号' },
+  SLOTS: { CREATE: '创建广告位', UPDATE_ACTIVE: '更新并启用广告位', UPDATE_DISABLED: '更新并停用广告位', DELETE: '删除广告位' },
+  PRODUCTS: { BIND: '关联商品' },
+  CREDENTIALS: { ISSUE: '签发站点凭证', ROTATE: '重新生成凭证', REVOKE: '停用站点凭证', AUTHORIZE_CONNECTION: '授权站点连接' },
+  INTEREST: { REBUILD: '重新计算兴趣', CLEAR: '清除兴趣档案' },
+};
+
+const allLogActions = {
+  ...Object.assign({}, ...Object.values(logActions)),
+  CREATE: '创建记录', DELETE: '删除记录', REVIEW_APPROVED: '通过审核', REVIEW_REJECTED: '驳回申请',
+};
+
+const targetNames = { ADS: '广告', MEMBERS: '会员', SLOTS: '广告位', PRODUCTS: '商品', CREDENTIALS: '会员', INTEREST: '兴趣档案' };
+const logModuleLabel = module => logModules[module] || module || '其他模块';
+const logActionLabel = row => logActions[row.module]?.[row.action] || row.action || '其他操作';
+const logTargetLabel = row => row.targetId ? `${targetNames[row.module] || '对象'} #${row.targetId}` : '—';
+const logOperatorLabel = row => row.operator || (row.operatorRole === 'SYSTEM' ? '系统自动任务' : '未知人员');
+
+function useOperationLogs(filters, page) {
+  const [data, setData] = useState({ items: [], total: 0, error: '', filters: null, page: null });
+  const loading = data.filters !== filters || data.page !== page;
+
+  useEffect(() => {
+    let active = true;
+    const query = new URLSearchParams({ page, size: 6 });
+    for (const [name, value] of Object.entries(filters)) {
+      if (value) query.set(name, value);
+    }
+    request('/admin/operation-logs?' + query).then(result => {
+      if (active) setData({ ...result, error: '', filters, page });
+    }).catch(error => {
+      if (active) setData({ items: [], total: 0, error: error.message, filters, page });
+    });
+    return () => { active = false; };
+  }, [filters, page]);
+
+  return { items: loading ? [] : data.items, total: data.total, error: loading ? '' : data.error, loading };
+}
 
 export default function OperationLogs() {
   const [filters, setFilters] = useState({});

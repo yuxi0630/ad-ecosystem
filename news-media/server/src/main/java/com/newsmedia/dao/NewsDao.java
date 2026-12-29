@@ -10,7 +10,7 @@ public class NewsDao {
     private static final String SELECT = """
         SELECT id,title,category,author,cover,summary,body,source_name,source_url,view_count,tags,
             to_char(published_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD HH24:MI') AS published_at
-        FROM articles WHERE NOT archived
+        FROM articles WHERE NOT archived AND NOT admin_hidden AND NOT is_test_data
         """;
     private static final RowMapper<Article> ROW = (rs, row) -> {
         var tags = rs.getArray("tags");
@@ -37,7 +37,7 @@ public class NewsDao {
     }
 
     public void recordView(long id) {
-        db.update("UPDATE articles SET view_count=view_count+1 WHERE id=? AND NOT archived", id);
+        db.update("UPDATE articles SET view_count=view_count+1 WHERE id=? AND NOT archived AND NOT admin_hidden AND NOT is_test_data", id);
     }
 }
 

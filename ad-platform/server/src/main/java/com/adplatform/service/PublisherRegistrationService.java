@@ -99,7 +99,7 @@ public class PublisherRegistrationService {
         if (approved) {
             if (!grant.path("fullAccess").asBoolean(false) || grant.path("connectionToken").asText().length()!=36) throw reject("请重新确认完整的网站及广告服务授权");
             long account=accounts.createAccount(pending.username(),pending.hash(),pending.role());
-            members.createMember(account,pending.role(),new com.adplatform.dto.Requests.Application(pending.name(),pending.url()));
+            members.createMember(account,new com.adplatform.dto.Requests.Application(pending.name(),pending.url()));
             long member=members.own(account).id();
             db.update("INSERT INTO publisher_site_owners(origin,member_id) VALUES (?,?)",pending.origin(),member);
             db.update("INSERT INTO publisher_registration_consents(request_id,member_id,origin,token_hash,token_ciphertext) VALUES (?,?,?,?,?)",

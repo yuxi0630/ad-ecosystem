@@ -13,6 +13,17 @@ import tools.jackson.databind.ObjectMapper;
 @Import({com.adecosystem.connection.MediaPositionController.class, MediaConnectionController.class, com.adecosystem.connection.MediaRegistrationController.class})
 public class AdPlatformConnectionConfig {
     @Bean
+    com.adecosystem.admin.MediaAdminDao mediaAdminDao(org.springframework.jdbc.core.JdbcTemplate db) {
+        return new com.adecosystem.admin.MediaAdminDao(db, false);
+    }
+
+    @Bean
+    com.adecosystem.admin.MediaAdminController mediaAdminController(
+            com.adecosystem.admin.MediaAdminDao dao, com.adecosystem.connection.MediaConnectionAccess access) {
+        return new com.adecosystem.admin.MediaAdminController(dao, access);
+    }
+
+    @Bean
     com.adecosystem.connection.MediaRegistrationAuthorization mediaRegistrationAuthorization(
             org.springframework.jdbc.core.JdbcTemplate db, ObjectMapper mapper, SiteConnection connection,
             com.adecosystem.connection.MediaConnectionAccess access) {

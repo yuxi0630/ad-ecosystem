@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class ProductDao {
+    private static final int CATALOG_SYNC_REVISION = 2;
     private static final String SELECT = """
         SELECT p.*, u.nickname AS merchant, ARRAY(SELECT t.tag FROM product_tags t
             WHERE t.product_id = p.id ORDER BY t.tag) AS tags,
@@ -109,13 +110,16 @@ public class ProductDao {
 
     public List<Product> pendingSync(String merchant, String target) {
         return db.query(SELECT + """
-            WHERE u.username=? AND (p.synced_version IS NULL OR p.synced_version < p.updated_at OR p.catalog_sync_revision < 1 OR p.synced_target IS DISTINCT FROM ?)
+            WHERE u.username=? AND (p.synced_version IS NULL OR p.synced_version < p.updated_at
+                OR p.catalog_sync_revision < 1 OR p.synced_target IS DISTINCT FROM ?
+                OR (p.status='DELETED' AND p.catalog_sync_revision < ?))
             ORDER BY p.updated_at,p.id LIMIT 20
-            """, ROW, merchant, target);
+            """, ROW, merchant, target, CATALOG_SYNC_REVISION);
     }
 
     public void synced(long id, java.time.OffsetDateTime version, String target) {
-        db.update("UPDATE products SET synced_version=?,catalog_sync_revision=1,synced_target=? WHERE id=? AND updated_at=?", version, target, id, version);
+        db.update("UPDATE products SET synced_version=?,catalog_sync_revision=?,synced_target=? WHERE id=? AND updated_at=?",
+            version, CATALOG_SYNC_REVISION, target, id, version);
     }
 
     public List<String> categories() {

@@ -156,29 +156,55 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS advertising_version BIGINT NOT NULL D
 
 -- Page positions are owned by the media, independently of platform ad slots.
 ALTER TABLE media_registration_consents ADD COLUMN IF NOT EXISTS positions_allowed BOOLEAN NOT NULL DEFAULT true;
-CREATE TABLE IF NOT EXISTS media_position_mounts(code VARCHAR(64) PRIMARY KEY,name VARCHAR(100) NOT NULL,format VARCHAR(12) NOT NULL);
+CREATE TABLE IF NOT EXISTS media_position_mounts(
+ code VARCHAR(64) PRIMARY KEY,name VARCHAR(100) NOT NULL,format VARCHAR(12) NOT NULL,size VARCHAR(20)
+);
+ALTER TABLE media_position_mounts ADD COLUMN IF NOT EXISTS size VARCHAR(20);
 CREATE TABLE IF NOT EXISTS media_position_catalog(id INTEGER PRIMARY KEY CHECK(id=1),version BIGINT NOT NULL DEFAULT 1);
 INSERT INTO media_position_catalog(id) VALUES(1) ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS media_ad_positions(
  code VARCHAR(64) PRIMARY KEY,name VARCHAR(100) NOT NULL,mount_point VARCHAR(64) NOT NULL UNIQUE REFERENCES media_position_mounts(code),
- format VARCHAR(12) NOT NULL CHECK(format IN ('横幅','侧边栏','信息流')),size VARCHAR(20) NOT NULL,
  status VARCHAR(12) NOT NULL CHECK(status IN ('ACTIVE','DISABLED'))
 );
-INSERT INTO media_position_mounts(code,name,format) VALUES('banner','顶部横幅','横幅') ON CONFLICT DO NOTHING;
-INSERT INTO media_ad_positions(code,name,mount_point,format,size,status) VALUES('banner','顶部横幅','banner','横幅','1200×240','ACTIVE') ON CONFLICT DO NOTHING;
-INSERT INTO media_position_mounts(code,name,format) VALUES('sidebar','侧栏广告','侧边栏') ON CONFLICT DO NOTHING;
-INSERT INTO media_ad_positions(code,name,mount_point,format,size,status) VALUES('sidebar','侧栏广告','sidebar','侧边栏','300×250','ACTIVE') ON CONFLICT DO NOTHING;
-INSERT INTO media_position_mounts(code,name,format) VALUES('feed','信息流广告','信息流') ON CONFLICT DO NOTHING;
-INSERT INTO media_ad_positions(code,name,mount_point,format,size,status) VALUES('feed','信息流广告','feed','信息流','600×300','ACTIVE') ON CONFLICT DO NOTHING;
 
--- Sizes are template presets, not editable operator configuration.
-ALTER TABLE media_position_mounts ADD COLUMN IF NOT EXISTS size VARCHAR(20);
-UPDATE media_position_mounts SET size=CASE code WHEN 'banner' THEN '1200×240' WHEN 'sidebar' THEN '300×250' WHEN 'feed' THEN '600×300' WHEN 'article-comments' THEN '600×300' ELSE size END;
-WITH restored AS (
- UPDATE media_ad_positions p SET size=m.size FROM media_position_mounts m
- WHERE p.mount_point=m.code AND m.size IS NOT NULL AND p.size IS DISTINCT FROM m.size RETURNING p.code
-)
-UPDATE media_position_catalog SET version=version+1 WHERE id=1 AND EXISTS(SELECT 1 FROM restored);
+-- Mount presets are the source of format and size. Keep existing position IDs and state.
+DO '
+DECLARE catalog_changed BOOLEAN;
+BEGIN
+ PERFORM id FROM media_position_catalog WHERE id=1 FOR UPDATE;
+ WITH changed_presets AS (
+  INSERT INTO media_position_mounts(code,name,format,size) VALUES
+   (''banner'',''顶部横幅'',''横幅'',''1200×240''),
+   (''sidebar'',''侧栏广告'',''侧边栏'',''300×250''),
+   (''feed'',''信息流广告'',''信息流'',''600×300'')
+  ON CONFLICT(code) DO UPDATE SET size=excluded.size
+   WHERE media_position_mounts.size IS DISTINCT FROM excluded.size
+  RETURNING code
+ )
+ SELECT EXISTS(SELECT 1 FROM changed_presets c JOIN media_ad_positions p ON p.mount_point=c.code) INTO catalog_changed;
+
+ IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=''media_ad_positions''::regclass AND attname=''size'' AND NOT attisdropped) THEN
+  UPDATE media_position_mounts m SET size=p.size FROM media_ad_positions p WHERE p.mount_point=m.code AND m.size IS NULL;
+  IF EXISTS (SELECT 1 FROM media_ad_positions p JOIN media_position_mounts m ON m.code=p.mount_point WHERE p.format IS DISTINCT FROM m.format) THEN
+   RAISE EXCEPTION ''Compare legacy ad position formats with mount presets before upgrading'';
+  END IF;
+  catalog_changed := catalog_changed OR EXISTS (
+   SELECT 1 FROM media_ad_positions p JOIN media_position_mounts m ON m.code=p.mount_point WHERE p.size IS DISTINCT FROM m.size
+  );
+  ALTER TABLE media_ad_positions DROP COLUMN format, DROP COLUMN size;
+ END IF;
+
+ IF catalog_changed THEN
+  UPDATE media_position_catalog SET version=version+1 WHERE id=1;
+ END IF;
+END;
+';
+
+INSERT INTO media_ad_positions(code,name,mount_point,status) VALUES
+ ('banner','顶部横幅','banner','ACTIVE'),
+ ('sidebar','侧栏广告','sidebar','ACTIVE'),
+ ('feed','信息流广告','feed','ACTIVE')
+ON CONFLICT DO NOTHING;
 
 -- Account identity publication is scoped to the current platform credential.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_contact_target VARCHAR(100);
@@ -190,3 +216,20 @@ CREATE TABLE IF NOT EXISTS login_attempts (
  locked_until TIMESTAMPTZ,last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS login_attempts_expiry_idx ON login_attempts(last_attempt_at);
+
+-- Author deletion (archived) and administrator moderation are independent states.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_test_account BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS admin_hidden BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS is_test_data BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE comments ADD COLUMN IF NOT EXISTS admin_hidden BOOLEAN NOT NULL DEFAULT false;
+
+-- Exact, confirmed integration-test account. Never infer test data from generic names.
+UPDATE users SET is_test_account=true,login_enabled=false,security_version=security_version+1
+WHERE username='codex_browser_1228' AND NOT is_test_account
+AND NOT EXISTS(SELECT 1 FROM website_administrators a WHERE a.user_id=users.id);
+UPDATE users SET is_test_account=true,login_enabled=false,security_version=security_version+1
+WHERE NOT is_test_account AND id IN (
+ SELECT owner_id FROM posts WHERE title='联调临时动态：验证本人删除、评论隐藏与会话保持。测试结束后归档。'
+) AND NOT EXISTS(SELECT 1 FROM website_administrators a WHERE a.user_id=users.id);
+UPDATE posts SET is_test_data=true WHERE owner_id IN (SELECT id FROM users WHERE is_test_account)
+OR title='联调临时动态：验证本人删除、评论隐藏与会话保持。测试结束后归档。';

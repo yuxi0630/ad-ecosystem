@@ -30,7 +30,7 @@ class AdProductBindingTest {
     }
     CatalogProduct product(boolean onShelf) {
         return new CatalogProduct(42, "数码", List.of("无线"), "http://localhost:3001/products/42",
-            onShelf, now, "耳机", "商品说明", "http://localhost:3001/image.jpg");
+            onShelf, now, "耳机", "商品说明", "http://localhost:3001/image.jpg", false);
     }
     Creative creative() {
         return new Creative("广告", "文案", "https://example.test/ad.jpg", 42, "CPC",

@@ -23,13 +23,14 @@ function Guard({ children, merchant = false }) {
 function Site() {
   const { user, loading } = useShopSession();
   const merchantPage = useMatch('/merchant');
+  const loginPage = useMatch('/login');
   const authorizationPage = useMatch('/publisher-authorization');
   const syncPage = useMatch('/sync-products');
   if (loading) return <p>加载中…</p>;
   if (syncPage) return <Navigate replace to="/merchant" />;
   if (authorizationPage) return <PublisherAuthorization request={request} advertiser />;
   if (merchantPage) return <Guard merchant><Merchant /></Guard>;
-  if (user?.role === 'MERCHANT') return <Navigate replace to="/merchant" />;
+  if (user?.role === 'MERCHANT' && !loginPage) return <Navigate replace to="/merchant" />;
   return <><ShopHeader /><main><Routes>
     <Route path="/" element={<Catalog />} /><Route path="/products" element={<Catalog />} /><Route path="/products/:id" element={<Catalog detail />} />
     <Route path="/login" element={<Account key="login" />} /><Route path="/register" element={<Account key="register" register />} /><Route path="/account" element={<Guard><ShopProfile /></Guard>} />

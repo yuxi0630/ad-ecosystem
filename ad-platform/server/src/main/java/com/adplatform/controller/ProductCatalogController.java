@@ -6,6 +6,7 @@ import com.adplatform.service.ProductCatalogService;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.security.Principal;
+import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -31,6 +32,6 @@ public class ProductCatalogController {
     public ApiResult<?> catalog(HttpServletRequest request, HttpServletResponse response) throws IOException {
         var verified = requests.read(request, response, CatalogProduct.class);
         service.catalog(verified.site(), verified.input());
-        return ApiResult.success(null);
+        return ApiResult.success(verified.input().deleted() ? Map.of("deletionProcessed", true) : null);
     }
 }

@@ -15,13 +15,13 @@ public class SiteAuthenticationDao {
 
     public SiteSecret find(String key) {
         return db.query("""
-            SELECT c.site_id,c.secret_ciphertext,m.id,m.member_type,m.website_url
+            SELECT c.site_id,c.secret_ciphertext,m.id,a.role,m.website_url
             FROM site_credentials c JOIN members m ON m.id=c.member_id
             JOIN accounts a ON a.id=m.account_id
             WHERE c.api_key=? AND c.status='ACTIVE' AND m.status='ACTIVE'
-                AND m.review_status='APPROVED' AND a.status='ACTIVE'
+                AND m.review_status='APPROVED' AND a.status='ACTIVE' AND a.role IN ('ADVERTISER','PUBLISHER')
             """, (rs, row) -> new SiteSecret(new SignedSite(rs.getLong("id"), rs.getObject("site_id", UUID.class),
-                rs.getString("member_type"), rs.getString("website_url")), rs.getString("secret_ciphertext")), key)
+                rs.getString("role"), rs.getString("website_url")), rs.getString("secret_ciphertext")), key)
             .stream().findFirst().orElse(null);
     }
 

@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS accounts (
  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','DISABLED')), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS members (
  id BIGSERIAL PRIMARY KEY, account_id BIGINT NOT NULL UNIQUE REFERENCES accounts(id),
- member_name VARCHAR(160) NOT NULL, member_type VARCHAR(20) NOT NULL CHECK(member_type IN ('ADVERTISER','PUBLISHER')),
+ member_name VARCHAR(160) NOT NULL,
  website_name VARCHAR(160) NOT NULL, website_url VARCHAR(500) NOT NULL,
  review_status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK(review_status IN ('PENDING','APPROVED','REJECTED')),
  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','DISABLED')),
@@ -22,7 +22,22 @@ BEGIN
  END IF;
 END;
 ';
-CREATE INDEX IF NOT EXISTS members_filter_idx ON members(member_type,review_status);
+-- Consolidate legacy membership roles while preserving the account role.
+DO '
+BEGIN
+ IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=''members''::regclass AND attname=''member_type'' AND NOT attisdropped) THEN
+  LOCK TABLE accounts IN SHARE ROW EXCLUSIVE MODE;
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=''members''::regclass AND attname=''member_type'' AND NOT attisdropped) THEN
+   LOCK TABLE members IN ACCESS EXCLUSIVE MODE;
+   IF EXISTS (SELECT 1 FROM members m JOIN accounts a ON a.id=m.account_id WHERE m.member_type IS DISTINCT FROM a.role) THEN
+    RAISE EXCEPTION ''Reconcile member and account roles before upgrading'';
+   END IF;
+   ALTER TABLE members DROP COLUMN member_type;
+  END IF;
+ END IF;
+END;
+';
+CREATE INDEX IF NOT EXISTS members_review_status_idx ON members(review_status);
 CREATE INDEX IF NOT EXISTS members_name_idx ON members(member_name);
 CREATE TABLE IF NOT EXISTS member_reviews (
  id BIGSERIAL PRIMARY KEY, member_id BIGINT NOT NULL REFERENCES members(id), reviewer_id BIGINT NOT NULL REFERENCES accounts(id),
@@ -81,6 +96,7 @@ ALTER TABLE site_products ADD COLUMN IF NOT EXISTS name VARCHAR(160);
 ALTER TABLE site_products ADD COLUMN IF NOT EXISTS description VARCHAR(6000);
 ALTER TABLE site_products ADD COLUMN IF NOT EXISTS image_url VARCHAR(1000);
 ALTER TABLE site_products ADD COLUMN IF NOT EXISTS bound_at TIMESTAMPTZ;
+ALTER TABLE site_products ADD COLUMN IF NOT EXISTS deleted BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS ads (
     id BIGSERIAL PRIMARY KEY,

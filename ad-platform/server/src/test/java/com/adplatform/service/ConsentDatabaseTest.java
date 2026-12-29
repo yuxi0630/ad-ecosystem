@@ -26,8 +26,8 @@ class ConsentDatabaseTest {
                 UUID site=UUID.randomUUID(),local=UUID.randomUUID(),account=UUID.randomUUID();
                 db.update("INSERT INTO accounts(id,username,password_hash,role) VALUES(1,'test','unused','ADVERTISER')");
                 db.update("""
-                    INSERT INTO members(id,account_id,member_name,member_type,website_name,website_url)
-                    VALUES(1,1,'test','ADVERTISER','test','https://shop.example')
+                    INSERT INTO members(id,account_id,member_name,website_name,website_url)
+                    VALUES(1,1,'test','test','https://shop.example')
                     """);
                 db.update("INSERT INTO site_credentials(member_id,site_id,api_key,secret_ciphertext,status) VALUES(1,?,'test','unused','ACTIVE')",site);
                 var dao=new IdentityDao(db);
@@ -61,8 +61,8 @@ class ConsentDatabaseTest {
                 UUID mediaSite=UUID.randomUUID(),mediaAccount=UUID.randomUUID();
                 db.update("INSERT INTO accounts(id,username,password_hash,role) VALUES(2,'media','unused','PUBLISHER')");
                 db.update("""
-                    INSERT INTO members(id,account_id,member_name,member_type,website_name,website_url,review_status)
-                    VALUES(2,2,'media','PUBLISHER','media','https://news.example','APPROVED')
+                    INSERT INTO members(id,account_id,member_name,website_name,website_url,review_status)
+                    VALUES(2,2,'media','media','https://news.example','APPROVED')
                     """);
                 db.update("INSERT INTO site_credentials(member_id,site_id,api_key,secret_ciphertext,status) VALUES(2,?,'media','unused','ACTIVE')",mediaSite);
                 var contacts=new AccountContactDao(db);

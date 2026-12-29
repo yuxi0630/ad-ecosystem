@@ -1,3 +1,4 @@
+import ModerationNotice from '../../../../../shared/ui/ModerationNotice.jsx';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useResource } from '../../hooks/useResource.js';
@@ -43,6 +44,7 @@ export default function Comments({ articleId, user }) {
     {(submitError || error) && <p role="alert">{submitError || '评论暂时无法加载。'}</p>}
     {data && comments.length === 0 && <p className="discussion-empty">暂无评论，来分享你的看法吧</p>}
     {comments.map(comment => <article key={comment.id}>
+      {comment.hidden && <ModerationNotice kind="评论" />}
       <div className="discussion-meta"><strong>{comment.author}</strong>
       <time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('zh-CN')}</time>
       {user && comment.ownerId === user.id && <DeleteCommentButton onDelete={async () => {

@@ -1,3 +1,4 @@
+import ModerationNotice from '../../../../../shared/ui/ModerationNotice.jsx';
 import PasswordChangeForm from '../../../../../shared/ui/PasswordChangeForm.jsx';
 import { request } from '../../api/request.js';
 import { useState } from 'react';
@@ -33,14 +34,16 @@ export default function Profile({ activity, reactions }) {
   const [message, setMessage] = useState('');
   const { profile } = activity;
   const comments = activity.comments.filter(comment => comment.ownerId === activity.user.id);
-  const ownPosts = (posts || []).filter(post => post.ownerId === activity.user.id);
+  const { data: loadedOwnPosts, error: ownPostError } = useResource('reader/posts', activity.posts);
+  const ownPosts = (loadedOwnPosts || activity.posts).filter(post => !activity.deletedPostIds.includes(post.id));
   const saved = (posts || []).filter(post => reactions[post.id]?.saved);
   const liked = (posts || []).filter(post => reactions[post.id]?.liked);
   const items = { posts: ownPosts, saved, liked }[tab];
   const counts = { posts: ownPosts.length, comments: comments.length, saved: saved.length, liked: liked.length };
   const [emptyIcon, emptyMessage] = emptyMessages[tab] || ['', ''];
   const needsArticles = tab === 'posts' || tab === 'saved' || tab === 'liked';
-  const loading = needsArticles && !articles && !error;
+  const activityError = tab === 'posts' ? ownPostError : error;
+  const loading = tab === 'posts' ? !loadedOwnPosts && !ownPostError : needsArticles && !articles && !error;
 
   async function submit(event) {
     event.preventDefault();
@@ -97,13 +100,14 @@ export default function Profile({ activity, reactions }) {
             ))}
           </nav>
           {tab === 'security' && <PasswordChangeForm request={request} />}
-          {needsArticles && error && <p className="error" role="alert">{error}</p>}
+          {needsArticles && activityError && <p className="error" role="alert">{activityError}</p>}
           {loading && <p className="profile-loading" role="status">正在加载图文…</p>}
           {tab === 'comments' && comments.length > 0 && (
               <ul className="profile-items">
                 {comments.map(comment => {
                   const post = posts?.find(item => item.id === comment.postId);
                   return <li key={comment.id}>
+                    {comment.hidden && <ModerationNotice kind="评论" />}
                     <p className="comment-body">{comment.body}</p>
                     <small>{new Date(comment.createdAt).toLocaleString('zh-CN')}</small>
                     {post && <Link to={'/posts/' + post.id}>查看原文 · {post.title}</Link>}
@@ -116,7 +120,7 @@ export default function Profile({ activity, reactions }) {
                 {items.map(post => <li key={post.id}><ProfilePost post={post} activity={activity} /></li>)}
               </ul>
           )}
-          {counts[tab] === 0 && !loading && !(needsArticles && error) && (
+          {counts[tab] === 0 && !loading && !(needsArticles && activityError) && (
             <div className="profile-empty">
               <span className="profile-empty-icon"><Icon name={emptyIcon} /></span>
               <div>

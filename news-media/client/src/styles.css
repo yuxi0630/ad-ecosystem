@@ -54,8 +54,18 @@ main { min-height: 65vh; padding-block: 30px 48px; }
 .list-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding-bottom: 11px; border-bottom: 1px solid var(--news-line); }
 .list-heading h1 { font-size: 21px; }
 .list-heading select { padding: 5px; border: 0; background: #fff; color: var(--news-muted); font-size: 13px; }
-.search-result { padding: 13px 0 0; color: var(--news-muted); font-size: 14px; }
-.search-result button { padding: 3px 8px; background: var(--news-tint); border-radius: 4px; color: var(--news-accent); }
+.search-result { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; padding: 18px 0; color: var(--news-muted); font-size: 13px; }
+.search-result p { min-width: 0; overflow-wrap: anywhere; }
+.search-result strong { margin-left: 5px; color: var(--news-ink); font-weight: 500; }
+.search-result p > span { display: inline-block; margin-left: 16px; }
+.search-result button { flex-shrink: 0; padding: 4px 0; background: transparent; color: var(--news-accent); font-size: 13px; }
+.search-result button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.news-no-results { display: flex; min-height: 280px; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px 56px; text-align: center; }
+.news-no-results > svg { margin-bottom: 18px; color: #a79c9f; }
+.news-no-results h2 { margin: 0; color: var(--news-ink); font-size: 18px; font-weight: 600; }
+.news-no-results p { margin: 9px 0 20px; color: var(--news-muted); font-size: 13px; line-height: 1.8; }
+.news-no-results button { padding: 6px 0; background: transparent; color: var(--news-accent); font-size: 14px; }
+.news-no-results button span { margin-left: 6px; }
 .news-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(124px, 13vw, 180px); gap: 16px; align-items: center; padding-block: 17px; border-bottom: 1px solid var(--news-line); }
 .news-row:not(:has(.news-thumbnail)) { grid-template-columns: minmax(0, 1fr); }
 .news-row h2 { margin-bottom: 5px; font-size: clamp(17px, 2vw, 20px); line-height: 1.45; overflow-wrap: anywhere; }

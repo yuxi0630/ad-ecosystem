@@ -111,7 +111,7 @@ class ReportingDatabaseTest {
 
     private void member(JdbcTemplate db, int id, String role, UUID site) {
         db.update("INSERT INTO accounts(id,username,password_hash,role) VALUES(?,?,'unused',?)", id, "user" + id, role);
-        db.update("INSERT INTO members(id,account_id,member_name,member_type,website_name,website_url) VALUES(?,?,?,?,?,'https://example.test')", id, id, "会员" + id, role, "网站" + id);
+        db.update("INSERT INTO members(id,account_id,member_name,website_name,website_url) VALUES(?,?,?,?,'https://example.test')", id, id, "会员" + id, "网站" + id);
         db.update("INSERT INTO site_credentials(member_id,site_id,api_key,secret_ciphertext,status) VALUES(?,?,?,'unused','ACTIVE')", id, site, "key" + id);
     }
     private void ad(JdbcTemplate db, int id, int owner, UUID site) {

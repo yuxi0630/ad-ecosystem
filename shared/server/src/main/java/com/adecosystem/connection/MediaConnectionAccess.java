@@ -12,7 +12,7 @@ public class MediaConnectionAccess {
 
     public void requireAdministrator(Principal principal) {
         if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录媒体网站管理员账号");
-        if (!isAdministrator(principal)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅媒体网站管理员可以管理广告平台连接");
+        if (!isAdministrator(principal)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅媒体网站管理员可以访问管理功能");
     }
 
     public boolean isAdministrator(Principal principal) {

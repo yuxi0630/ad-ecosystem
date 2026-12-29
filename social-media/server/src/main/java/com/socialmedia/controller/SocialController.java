@@ -58,13 +58,16 @@ public class SocialController {
     @GetMapping("/articles")
     public ApiResult<?> articles() { return ApiResult.success(service.posts()); }
 
+    @GetMapping("/reader/posts")
+    public ApiResult<?> ownPosts(Principal user) { return ApiResult.success(service.ownPosts(user.getName())); }
+
     @GetMapping("/articles/{id}")
-    public ApiResult<?> article(@PathVariable long id) { return ApiResult.success(service.post(id)); }
+    public ApiResult<?> article(@PathVariable long id, Principal user) { return ApiResult.success(service.postForViewer(id,user == null ? null : user.getName())); }
 
     @GetMapping("/articles/{id}/image")
-    public ResponseEntity<byte[]> image(@PathVariable long id) {
-        var image = service.image(id);
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(image.contentType())).body(image.bytes());
+    public ResponseEntity<byte[]> image(@PathVariable long id, Principal user) {
+        var image = service.imageForViewer(id,user == null ? null : user.getName());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType(image.contentType())).body(image.bytes());
     }
 
     @PostMapping("/posts")
@@ -74,7 +77,7 @@ public class SocialController {
     }
 
     @GetMapping("/comments")
-    public ApiResult<?> comments() { return ApiResult.success(service.comments()); }
+    public ApiResult<?> comments(Principal user) { return ApiResult.success(service.commentsForViewer(user == null ? null : user.getName())); }
 
     @DeleteMapping("/posts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

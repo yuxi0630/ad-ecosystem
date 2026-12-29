@@ -7,14 +7,15 @@ import BackLink from '../../components/BackLink.jsx';
 import SideNav from '../../components/SideNav.jsx';
 import AdCard from '../advertising/AdCard.jsx';
 import '../../../../../shared/ui/dialog-dismiss.css';
-export default function Feed({ detail = false, activity, reactions, toggle, user }) {
+export default function Feed({ detail = false, activity, reactions, toggle }) {
   const { data: loadedArticles, error } = useResource('articles', reactions);
   const articles = loadedArticles?.filter(post => !activity.deletedPostIds.includes(post.id));
   const data = articles ? [...activity.posts, ...articles.filter(article => !activity.posts.some(post => post.id === article.id))] : activity.posts.length ? activity.posts : null;
+  const { id } = useParams();
+  const { data: detailPost, error: detailError } = useResource(detail ? 'articles/' + id : null, reactions);
   const { data: categories } = useResource('content-categories');
   const [params, setParams] = useSearchParams();
   const [share, setShare] = useState(null);
-  const { id } = useParams();
   const category = params.get('category') || '';
   const topic = params.get('topic') || '';
   const home = !detail && !category && !topic && !params.get('q');
@@ -32,7 +33,7 @@ export default function Feed({ detail = false, activity, reactions, toggle, user
       : sort === 'old' ? a.publishedAt.localeCompare(b.publishedAt) : b.publishedAt.localeCompare(a.publishedAt));
   const pages = Math.max(1, Math.ceil(rows.length / 6));
   const page = Math.max(1, Math.min(pages, Number(params.get('page')) || 1));
-  const post = data?.find(p => p.id === Number(id));
+  const post = detailPost?.id === Number(id) && !activity.deletedPostIds.includes(Number(id)) ? detailPost : null;
   const topicCounts = new Map();
   for (const item of data || []) {
     for (const tag of new Set(item.tags || [])) topicCounts.set(tag, (topicCounts.get(tag) || 0) + 1);
@@ -41,7 +42,7 @@ export default function Feed({ detail = false, activity, reactions, toggle, user
   if (!detail && params.get('view') === 'saved') return <Navigate replace to="/profile?tab=saved" />;
 
   return <div className="social-layout">
-    <SideNav categories={categories} current={home ? 'home' : category} user={user} />
+    <SideNav categories={categories} current={home ? 'home' : category} />
     <section className="feed-column" aria-label="图文动态">
       <AdCard slot="banner" category={category} />
       {detail ? <div className="feed-detail-heading"><BackLink /><h1>动态详情</h1></div> : (
@@ -55,8 +56,8 @@ export default function Feed({ detail = false, activity, reactions, toggle, user
         </div>
       )}
       {q && <div className="filter-summary">与“{q}”相关的 {rows.length} 条动态 <button onClick={() => filter('q', '')}>清除搜索</button></div>}
-      {error && <p className="error" role="alert">{error}</p>}{!articles && !error && (!detail || !post) && <p className="empty">正在加载动态…</p>}
-      {detail ? <>{post ? <PostCard key={post.id} post={post} activity={activity} expanded reaction={reactions[post.id]} onToggle={toggle} onShare={setShare} /> : articles && <p className="empty">这条动态不存在。<Link to="/">返回首页</Link></p>}<AdCard category={post?.category} /></> : <>
+      {(detail ? detailError : error) && <p className="error" role="alert">{detail ? detailError : error}</p>}{(detail ? !post && !detailError && !activity.deletedPostIds.includes(Number(id)) : !articles && !error) && <p className="empty">正在加载动态…</p>}
+      {detail ? <>{post ? <PostCard key={post.id} post={post} activity={activity} expanded reaction={reactions[post.id]} onToggle={toggle} onShare={setShare} /> : (detailError || activity.deletedPostIds.includes(Number(id))) && <p className="empty">这条动态不存在。<Link to="/">返回首页</Link></p>}<AdCard category={post?.category} /></> : <>
         {rows.slice((page - 1) * 6, page * 6).map((p, i) => <div key={p.id}><PostCard post={p} activity={activity} reaction={reactions[p.id]} onToggle={toggle} onShare={setShare} />{i === 2 && <AdCard category={p.category} />}</div>)}
         {data && !rows.length && <section className="empty"><Icon name="search" size={28} /><h2>没有找到相关内容</h2><p>换一个关键词，或浏览其他频道。</p><Link to="/">浏览首页</Link></section>}
         {rows.length > 0 && <div className="pagination"><button disabled={page <= 1} onClick={() => filter('page', String(page - 1))}>上一页</button><span>{page} / {pages}</span><button disabled={page >= pages} onClick={() => filter('page', String(page + 1))}>下一页</button></div>}

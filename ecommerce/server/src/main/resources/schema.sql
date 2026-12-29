@@ -13,8 +13,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS registration_contact_published BOOLEA
 CREATE INDEX IF NOT EXISTS users_pending_ad_contact_idx ON users(id)
     WHERE registration_recipient IS NOT NULL AND NOT registration_contact_published;
 CREATE TABLE IF NOT EXISTS merchants (
-    user_id BIGINT PRIMARY KEY REFERENCES users(id),
-    platform_site_id UUID UNIQUE
+    user_id BIGINT PRIMARY KEY REFERENCES users(id)
 );
 CREATE TABLE IF NOT EXISTS categories (
     name VARCHAR(60) PRIMARY KEY
@@ -81,20 +80,6 @@ END;
 DROP TRIGGER IF EXISTS catalog_tag_changed ON product_tags;
 CREATE TRIGGER catalog_tag_changed AFTER INSERT OR UPDATE OR DELETE ON product_tags
 FOR EACH ROW EXECUTE FUNCTION notify_catalog_tag_change();
-CREATE TABLE IF NOT EXISTS ad_submissions (
-    id UUID PRIMARY KEY,
-    merchant_id BIGINT NOT NULL REFERENCES merchants(user_id),
-    product_id BIGINT NOT NULL REFERENCES products(id),
-    title VARCHAR(160) NOT NULL,
-    total_budget NUMERIC(14,2) NOT NULL CHECK(total_budget>0),
-    platform_ad_id BIGINT NOT NULL UNIQUE,
-    audit_status VARCHAR(16) NOT NULL CHECK(audit_status IN ('DRAFT','PENDING','APPROVED','REJECTED')),
-    reason VARCHAR(1000),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS ad_submissions_owner_idx ON ad_submissions(merchant_id, created_at DESC);
-ALTER TABLE ad_submissions DROP CONSTRAINT IF EXISTS ad_submissions_audit_status_check, ADD CONSTRAINT ad_submissions_audit_status_check
-    CHECK(audit_status IN ('DRAFT','PENDING','APPROVED','REJECTED','WITHDRAWN','DELETED'));
 CREATE TABLE IF NOT EXISTS visitors (
     id UUID PRIMARY KEY,
     consent VARCHAR(8) NOT NULL CHECK(consent IN ('granted','denied')),
@@ -236,13 +221,13 @@ CREATE TABLE IF NOT EXISTS product_favorites (
     reported_at TIMESTAMPTZ,
     PRIMARY KEY(user_id,product_id)
 );
-CREATE INDEX IF NOT EXISTS product_favorites_pending_idx ON product_favorites(created_at) WHERE reported_at IS NULL AND account_subject IS NOT NULL;
 ALTER TABLE product_favorites ADD COLUMN IF NOT EXISTS state_version BIGINT NOT NULL DEFAULT 1;
 ALTER TABLE product_favorites ADD COLUMN IF NOT EXISTS reported_version BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE product_favorites ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now();
 ALTER TABLE product_favorites ADD COLUMN IF NOT EXISTS interest_active BOOLEAN NOT NULL DEFAULT true;
 UPDATE product_favorites SET interest_active=false WHERE NOT active OR account_subject IS NULL;
 CREATE INDEX IF NOT EXISTS product_favorites_state_pending_idx ON product_favorites(next_attempt_at) WHERE reported_version<state_version AND account_subject IS NOT NULL;
+DROP INDEX IF EXISTS product_favorites_pending_idx;
 
 -- Persistent login lockout and password-change session revocation.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS security_version BIGINT NOT NULL DEFAULT 0;

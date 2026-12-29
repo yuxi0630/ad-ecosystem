@@ -6,6 +6,7 @@ import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import com.ecommerce.dao.ProductDao;
@@ -27,8 +28,29 @@ class CatalogSyncServiceTest {
         assertEquals(product.version(), snapshot.version());
         assertTrue(snapshot.promotable());
     }
-    @Test void offlineAndDeletedSnapshotsStopPromotion() {
-        for (var status : List.of("OFF_SHELF", "DELETED")) assertFalse(catalog.snapshot(product(status)).promotable());
+    @Test void offlineAndDeletedSnapshotsStopPromotionButOnlyDeletionIsMarked() {
+        var offline = catalog.snapshot(product("OFF_SHELF"));
+        var deleted = catalog.snapshot(product("DELETED"));
+        assertFalse(offline.promotable());
+        assertFalse(offline.deleted());
+        assertFalse(deleted.promotable());
+        assertTrue(deleted.deleted());
+    }
+    @Test void deletionIsRetriedUntilPlatformAcknowledgesIt() {
+        var products = mock(ProductDao.class);
+        var platform = mock(PlatformClient.class);
+        var service = new CatalogSyncService(products, platform, URI.create("http://localhost:3001"), "ecommerce");
+        var product = product("DELETED");
+        var credential = new PlatformConnection.Credential("target", "secret");
+        var mapper = new ObjectMapper();
+        when(platform.catalogCredential()).thenReturn(credential);
+        when(products.pendingSync("ecommerce", "target")).thenReturn(List.of(product));
+        when(platform.call(eq("PUT"), eq("/api/site/products"), any(), eq(credential)))
+            .thenReturn(mapper.createObjectNode(), mapper.createObjectNode().put("deletionProcessed", true));
+        assertEquals(CatalogSyncService.Result.RETRY, service.flush());
+        verify(products, never()).synced(anyLong(), any(), any());
+        assertEquals(CatalogSyncService.Result.DONE, service.flush());
+        verify(products).synced(product.id(), product.version(), "target");
     }
     @Test void reconnectUsesNewDestinationAndOnlyMarksSuccessfulSends() {
         var products = mock(ProductDao.class);

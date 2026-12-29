@@ -54,7 +54,7 @@ class MediaPositionsDatabaseTest {
 
                 transaction.executeWithoutResult(status -> controller.save("article-comments",input,()->"owner"));
                 assertEquals(before+1,db.queryForObject("SELECT version FROM media_position_catalog",Long.class));
-                assertEquals("600×300",db.queryForObject("SELECT size FROM media_ad_positions WHERE code='article-comments'",String.class));
+                assertEquals("600×300",db.queryForObject("SELECT m.size FROM media_ad_positions p JOIN media_position_mounts m ON m.code=p.mount_point WHERE p.code='article-comments'",String.class));
                 assertEquals("DISABLED",db.queryForObject("SELECT status FROM media_ad_positions WHERE code='article-comments'",String.class));
                 assertEquals(200,controller.catalog(new MediaPositionController.Grant(request,"token","key")).getStatusCode().value());
                 assertThrows(ResponseStatusException.class,()->controller.save("unsupported",new MediaPositionController.Input("错误位置","unknown","信息流","600×300","ACTIVE"),()->"owner"));

@@ -1,3 +1,4 @@
+import ModerationNotice from '../../../../../shared/ui/ModerationNotice.jsx';
 import PasswordChangeForm from '../../../../../shared/ui/PasswordChangeForm.jsx';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
@@ -69,6 +70,8 @@ function ProfileContent({ user }) {
           <button aria-pressed={tab === 'security'} onClick={() => setParams({ tab: 'security' })}>账号安全</button>
         </nav>
         {tab === 'security' ? <PasswordChangeForm request={request} /> : tab === 'comments' ? commentError ? <p role="alert">{commentError}</p> : comments === null ? <p className="reader-profile-empty">正在加载评论…</p> : comments.length ? <ul className="reader-profile-items">{comments.map(comment => <li key={comment.id}>
+          {comment.hidden && <ModerationNotice kind="评论" />}
+                    {comment.hidden && <ModerationNotice kind="评论" />}
           <div className="reader-comment-heading"><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('zh-CN')}</time>
             <DeleteCommentButton onDelete={async () => {
               await request('/comments/' + comment.id, { method: 'DELETE' });

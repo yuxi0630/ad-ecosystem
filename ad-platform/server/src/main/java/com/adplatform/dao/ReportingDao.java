@@ -122,7 +122,7 @@ public class ReportingDao {
             """ + slotScope + " ORDER BY s.id DESC", args);
         var media = new LinkedHashMap<Object,Map<String,Object>>();
         for (var slot : slots) media.putIfAbsent(slot.get("mediaSiteId"), Map.of("id", slot.get("mediaSiteId"), "title", slot.get("websiteName"), "memberId", slot.get("memberId")));
-        var advertisers = scope.administrator() ? db.queryForList("SELECT id,website_name AS title FROM members WHERE member_type='ADVERTISER' ORDER BY id DESC", Map.of()) : List.of();
+        var advertisers = scope.administrator() ? db.queryForList("SELECT m.id,m.website_name AS title FROM members m JOIN accounts a ON a.id=m.account_id WHERE a.role='ADVERTISER' ORDER BY m.id DESC", Map.of()) : List.of();
         return Map.of("ads", ads, "slots", slots, "media", media.values(), "advertisers", advertisers);
     }
 

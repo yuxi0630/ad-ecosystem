@@ -16,8 +16,7 @@ import RegistrationAuthorizationResult from "../features/account/RegistrationAut
 import MerchantAuthorization from "../features/account/MerchantAuthorization.jsx";
 import Dashboard from "../pages/Dashboard.jsx";
 import Profile from "../features/account/Profile.jsx";
-import Forbidden from "../pages/Forbidden.jsx";
-import NotFound from "../pages/NotFound.jsx";
+import { Forbidden, NotFound } from "../pages/RouteErrors.jsx";
 import MemberList from "../features/members/MemberList.jsx";
 import MemberPage from "../features/members/MemberPage.jsx";
 function PublicRoute() {

@@ -20,6 +20,8 @@ public class MvcInterceptors implements WebMvcConfigurer {
     private static final PathPatternRequestMatcher.Builder MATCHER = PathPatternRequestMatcher.withDefaults();
     private final RequestMatcherDelegatingAuthorizationManager permissions =
         RequestMatcherDelegatingAuthorizationManager.builder()
+            .requestMatchers(paths(HttpMethod.GET, "/api/reader/posts")).authenticated()
+            .requestMatchers(paths(null, "/api/admin/**")).authenticated()
             .requestMatchers(paths(HttpMethod.PUT, "/api/account/password")).authenticated()
             .requestMatchers(paths(HttpMethod.GET, "/api/ad-positions")).authenticated()
             .requestMatchers(paths(HttpMethod.PUT, "/api/ad-positions/*")).authenticated()

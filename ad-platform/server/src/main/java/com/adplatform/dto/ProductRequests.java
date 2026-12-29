@@ -12,6 +12,6 @@ public final class ProductRequests {
                                  @NotBlank @Size(max = 1000) String targetUrl, boolean promotable,
                                  @NotNull OffsetDateTime version,
                                  @Size(max = 160) String name, @Size(max = 6000) String description,
-                                 @Size(max = 1000) String imageUrl) {}
+                                 @Size(max = 1000) String imageUrl, boolean deleted) {}
     public record ProductListing(CatalogProduct product, boolean bound) {}
 }

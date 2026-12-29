@@ -1,4 +1,5 @@
-import MediaPositions, { MediaAccountEntry, MediaReaderArea } from '../../../shared/ui/MediaPositions.jsx';
+import MediaAdminGate from '../../../shared/ui/admin/MediaAdminGate.jsx';
+import MediaAdmin from '../../../shared/ui/admin/MediaAdmin.jsx';
 import CookieConsent from '../../../shared/ui/CookieConsent.jsx';
 import { BrowserRouter, Routes, Route, Link, useParams, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -42,12 +43,12 @@ function NewsHeader({ user, signOut, loading }) {
           <button>搜索</button>
         </form>}
         {!loading && <div className="reader-actions">
-          {user ? <MediaAccountEntry request={request} user={user}><Link className="reader-center-link" to="/account"><span className="reader-nav-avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>个人中心</Link><button className="reader-signout" type="button" onClick={signOut}>
+          {user ? <><Link className="reader-center-link" to="/account"><span className="reader-nav-avatar" aria-hidden="true">{Array.from(user.username)[0]?.toUpperCase()}</span>个人中心</Link><button className="reader-signout" type="button" onClick={signOut}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 5H5v14h4M9 12h11m-4-4 4 4-4 4" />
             </svg>
             <span>退出登录</span>
-          </button></MediaAccountEntry>
+          </button></>
             : <Link to="/login" state={{ from: location.pathname + location.search }}>登录 / 注册</Link>}
         </div>}
       </>}
@@ -69,8 +70,9 @@ export default function App() {
     let active = true;
     request('/auth/session').then(value => {
       if (active) setUser(value.user);
-    }).catch(exception => {
-      if (active && exception.status !== 401) setError(exception.message);
+    }).catch(() => {
+      // Public pages report their own request failures; an optional session probe
+      // must not add a second error banner when the backend is unavailable.
     }).finally(() => {
       if (active) setLoading(false);
     });
@@ -87,8 +89,9 @@ export default function App() {
     }
   }
 
-  return <BrowserRouter><Routes>
-    <Route path="/ad-positions" element={<MediaPositions request={request} />} />
+  return <BrowserRouter><MediaAdminGate request={request} user={user} loading={loading}><Routes>
+    <Route path="/admin" element={<MediaAdmin request={request} user={user} />} />
+    <Route path="/ad-positions" element={<MediaAdmin request={request} user={user} />} />
     <Route path="/ad-platform" element={<Navigate replace to="/ad-positions" />} />
     <Route path="/publisher-authorization" element={<PublisherAuthorization request={request} />} />
     <Route path="/*" element={<>
@@ -97,10 +100,10 @@ export default function App() {
       <Route path="/" element={<Feed />} />
       <Route path="/category/:category" element={<Category />} />
       <Route path="/posts/:id" element={<Feed detail user={user} />} />
-      <Route path="/account" element={<MediaReaderArea request={request} user={user}><ReaderProfile user={user} loading={loading} /></MediaReaderArea>} />
+      <Route path="/account" element={<ReaderProfile user={user} loading={loading} />} />
       <Route path="/login" element={<ReaderAccount key="login" onLogin={setUser} />} />
       <Route path="/register" element={<ReaderAccount key="register" register onLogin={setUser} />} />
         <Route path="*" element={<p className="empty">页面不存在 <Link to="/">返回首页</Link></p>} />
     </Routes></main><CookieConsent advertising={advertising} accountKey={user?.id ?? 'guest'} /></>} />
-  </Routes></BrowserRouter>;
+  </Routes></MediaAdminGate></BrowserRouter>;
 }

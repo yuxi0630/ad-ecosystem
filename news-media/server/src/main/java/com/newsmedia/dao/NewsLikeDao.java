@@ -21,7 +21,7 @@ public class NewsLikeDao {
     public List<LikedArticle> articles(long user) {
         return db.query("""
             SELECT a.id,a.title,a.category,a.cover FROM article_likes l JOIN articles a ON a.id=l.article_id
-            WHERE l.user_id=? AND NOT a.archived ORDER BY l.created_at DESC,a.id DESC
+            WHERE l.user_id=? AND NOT a.archived AND NOT a.admin_hidden AND NOT a.is_test_data ORDER BY l.created_at DESC,a.id DESC
             """, (rs, row) -> new LikedArticle(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)), user);
     }
 }

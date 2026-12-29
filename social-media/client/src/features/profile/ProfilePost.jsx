@@ -1,3 +1,4 @@
+import ModerationNotice from '../../../../../shared/ui/ModerationNotice.jsx';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
 import PostMenu from '../content/PostMenu.jsx';
@@ -7,6 +8,7 @@ export default function ProfilePost({ post, activity }) {
   const own = post.ownerId === activity.user.id;
   const url = '/posts/' + post.id;
   return <article className="profile-post-card">
+    {post.hidden && <ModerationNotice />}
     <div className="profile-post-heading"><span className="profile-post-category">{post.category}</span>
       <time dateTime={post.publishedAt.replace(' ', 'T')}>{post.publishedAt}</time>
       {own && <PostMenu onDelete={() => activity.removePost(post.id)} />}

@@ -1,3 +1,4 @@
+import ModerationNotice from '../../../../../shared/ui/ModerationNotice.jsx';
 import { useState } from 'react';
 import CommentSection from './CommentSection.jsx';
 import { Link } from 'react-router-dom';
@@ -12,6 +13,7 @@ export default function PostCard({ post, expanded = false, reaction = {}, onTogg
   const showTitle = !memberPost && post.title && (expanded || !showFullText);
   const initials = Array.from(post.author).slice(0, memberPost ? 1 : 2).join('');
   return <article className="post-card">
+    {post.hidden && <ModerationNotice />}
     <div className="post-author">
       <div className={'avatar ' + (memberPost ? 'account-avatar' : 'avatar-' + Array.from(post.author).reduce((sum, char) => sum + char.codePointAt(0), 0) % 4)} aria-hidden="true">{initials}</div>
       <div className="author-meta">

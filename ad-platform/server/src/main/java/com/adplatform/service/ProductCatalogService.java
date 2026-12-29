@@ -65,7 +65,8 @@ public class ProductCatalogService {
         }
         products.catalog(site.siteId(), new CatalogProduct(input.productId(), input.category().strip(),
             input.tags().stream().map(t -> t.strip().toLowerCase(Locale.ROOT)).distinct().toList(),
-            target.toString(), input.promotable(), input.version(), input.name(), input.description(), input.imageUrl()));
+            target.toString(), input.promotable() && !input.deleted(), input.version(), input.name(), input.description(),
+            input.imageUrl(), input.deleted()));
         ads.pauseUnavailableProduct(site.siteId(), input.productId());
     }
 
