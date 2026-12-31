@@ -1,0 +1,422 @@
+{
+  "name": "ad-ecosystem",
+  "services": {
+    "ad-platform-db": {
+      "image": "postgres:14-bookworm",
+      "restart": "unless-stopped",
+      "env_file": [
+        {
+          "path": "./env/ad-platform-db.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        "ad-platform-db-data:/var/lib/postgresql/data",
+        "./init-db.sql:/docker-entrypoint-initdb.d/10-app.sql:ro"
+      ],
+      "command": [
+        "postgres",
+        "-c",
+        "shared_buffers=32MB",
+        "-c",
+        "max_connections=20",
+        "-c",
+        "work_mem=2MB"
+      ],
+      "mem_limit": "160m",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U postgres && psql -U postgres -d advertising_db -Atc \"SELECT 1\" >/dev/null"
+        ],
+        "interval": "5s",
+        "timeout": "3s",
+        "retries": 20
+      }
+    },
+    "ad-platform": {
+      "image": "adeco/ad-platform:migration-20261230",
+      "build": "./build/ad-platform",
+      "restart": "unless-stopped",
+      "init": true,
+      "mem_limit": "448m",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "cap_drop": [
+        "ALL"
+      ],
+      "env_file": [
+        {
+          "path": "./env/ad-platform.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        "./state/ad-platform:/data"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "extra_hosts": [
+        "ads.simimelody.online:host-gateway",
+        "shop.simimelody.online:host-gateway",
+        "news.simimelody.online:host-gateway",
+        "social.simimelody.online:host-gateway"
+      ],
+      "depends_on": {
+        "ad-platform-db": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8082"
+        ],
+        "interval": "10s",
+        "timeout": "3s",
+        "retries": 12,
+        "start_period": "60s"
+      }
+    },
+    "ecommerce-db": {
+      "image": "postgres:14-bookworm",
+      "restart": "unless-stopped",
+      "env_file": [
+        {
+          "path": "./env/ecommerce-db.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        "ecommerce-db-data:/var/lib/postgresql/data",
+        "./init-db.sql:/docker-entrypoint-initdb.d/10-app.sql:ro"
+      ],
+      "command": [
+        "postgres",
+        "-c",
+        "shared_buffers=32MB",
+        "-c",
+        "max_connections=20",
+        "-c",
+        "work_mem=2MB"
+      ],
+      "mem_limit": "160m",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U postgres && psql -U postgres -d ecommerce_db -Atc \"SELECT 1\" >/dev/null"
+        ],
+        "interval": "5s",
+        "timeout": "3s",
+        "retries": 20
+      }
+    },
+    "ecommerce": {
+      "image": "adeco/ecommerce:migration-20261230",
+      "build": "./build/ecommerce",
+      "restart": "unless-stopped",
+      "init": true,
+      "mem_limit": "448m",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "cap_drop": [
+        "ALL"
+      ],
+      "env_file": [
+        {
+          "path": "./env/ecommerce.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        "./state/ecommerce:/data"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "extra_hosts": [
+        "ads.simimelody.online:host-gateway",
+        "shop.simimelody.online:host-gateway",
+        "news.simimelody.online:host-gateway",
+        "social.simimelody.online:host-gateway"
+      ],
+      "depends_on": {
+        "ecommerce-db": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8081"
+        ],
+        "interval": "10s",
+        "timeout": "3s",
+        "retries": 12,
+        "start_period": "60s"
+      }
+    },
+    "news-media-db": {
+      "image": "postgres:14-bookworm",
+      "restart": "unless-stopped",
+      "env_file": [
+        {
+          "path": "./env/news-media-db.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        "news-media-db-data:/var/lib/postgresql/data",
+        "./init-db.sql:/docker-entrypoint-initdb.d/10-app.sql:ro"
+      ],
+      "command": [
+        "postgres",
+        "-c",
+        "shared_buffers=32MB",
+        "-c",
+        "max_connections=20",
+        "-c",
+        "work_mem=2MB"
+      ],
+      "mem_limit": "160m",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U postgres && psql -U postgres -d news_db -Atc \"SELECT 1\" >/dev/null"
+        ],
+        "interval": "5s",
+        "timeout": "3s",
+        "retries": 20
+      }
+    },
+    "news-media": {
+      "image": "adeco/news-media:migration-20261230",
+      "build": "./build/news-media",
+      "restart": "unless-stopped",
+      "init": true,
+      "mem_limit": "448m",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "cap_drop": [
+        "ALL"
+      ],
+      "env_file": [
+        {
+          "path": "./env/news-media.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        "./state/news-media:/data"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "extra_hosts": [
+        "ads.simimelody.online:host-gateway",
+        "shop.simimelody.online:host-gateway",
+        "news.simimelody.online:host-gateway",
+        "social.simimelody.online:host-gateway"
+      ],
+      "depends_on": {
+        "news-media-db": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8083"
+        ],
+        "interval": "10s",
+        "timeout": "3s",
+        "retries": 12,
+        "start_period": "60s"
+      }
+    },
+    "social-media-db": {
+      "image": "postgres:14-bookworm",
+      "restart": "unless-stopped",
+      "env_file": [
+        {
+          "path": "./env/social-media-db.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        "social-media-db-data:/var/lib/postgresql/data",
+        "./init-db.sql:/docker-entrypoint-initdb.d/10-app.sql:ro"
+      ],
+      "command": [
+        "postgres",
+        "-c",
+        "shared_buffers=32MB",
+        "-c",
+        "max_connections=20",
+        "-c",
+        "work_mem=2MB"
+      ],
+      "mem_limit": "160m",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U postgres && psql -U postgres -d social_db -Atc \"SELECT 1\" >/dev/null"
+        ],
+        "interval": "5s",
+        "timeout": "3s",
+        "retries": 20
+      }
+    },
+    "social-media": {
+      "image": "adeco/social-media:migration-20261230",
+      "build": "./build/social-media",
+      "restart": "unless-stopped",
+      "init": true,
+      "mem_limit": "448m",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "cap_drop": [
+        "ALL"
+      ],
+      "env_file": [
+        {
+          "path": "./env/social-media.env",
+          "format": "raw"
+        }
+      ],
+      "volumes": [
+        "./state/social-media:/data"
+      ],
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "extra_hosts": [
+        "ads.simimelody.online:host-gateway",
+        "shop.simimelody.online:host-gateway",
+        "news.simimelody.online:host-gateway",
+        "social.simimelody.online:host-gateway"
+      ],
+      "depends_on": {
+        "social-media-db": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/8084"
+        ],
+        "interval": "10s",
+        "timeout": "3s",
+        "retries": 12,
+        "start_period": "60s"
+      }
+    },
+    "web": {
+      "image": "adeco/web:migration-20261230",
+      "build": "./build/web",
+      "restart": "unless-stopped",
+      "mem_limit": "64m",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "ports": [
+        "127.0.0.1:18080:80"
+      ],
+      "depends_on": {
+        "ad-platform": {
+          "condition": "service_healthy"
+        },
+        "ecommerce": {
+          "condition": "service_healthy"
+        },
+        "news-media": {
+          "condition": "service_healthy"
+        },
+        "social-media": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "--spider",
+          "--header=Host: shop.simimelody.online",
+          "http://127.0.0.1/"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 5
+      }
+    }
+  },
+  "volumes": {
+    "ad-platform-db-data": {},
+    "ecommerce-db-data": {},
+    "news-media-db-data": {},
+    "social-media-db-data": {}
+  }
+}
