@@ -35,7 +35,7 @@ public class MvcInterceptors implements WebMvcConfigurer {
             .requestMatchers(paths(HttpMethod.POST, "/api/ad-platform")).authenticated()
             .requestMatchers(paths(HttpMethod.GET, "/api/auth/csrf", "/api/articles", "/api/articles/*", "/api/articles/*/image",
                     "/api/content-categories", "/api/ad", "/api/ad-config", "/api/identity/**", "/api/auth/session", "/api/comments")).permitAll()
-            .requestMatchers(paths(HttpMethod.POST, "/api/identity/consent", "/api/events/impression", "/api/events/click",
+            .requestMatchers(paths(HttpMethod.POST, "/api/identity/consent", "/api/identity/revalidate", "/api/events/impression", "/api/events/click",
                     "/api/auth/login", "/api/auth/register")).permitAll()
             .requestMatchers(paths(null, "/api/posts", "/api/profile", "/api/comments/**", "/api/reactions", "/api/reactions/**")).authenticated()
             .anyRequest().denyAll()

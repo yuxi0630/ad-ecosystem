@@ -1,3 +1,4 @@
+import { useLoginCooldown } from '../../../../../shared/ui/useLoginCooldown.js';
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { loginDestination } from '../../authDestination.js';
@@ -17,8 +18,11 @@ export default function AuthPage({ register, connecting = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+  const cooldown = useLoginCooldown(register);
+
   async function submit(e) {
     e.preventDefault();
+    if (cooldown.locked) return;
     setBusy(true);
     setError("");
     try {
@@ -34,7 +38,7 @@ export default function AuthPage({ register, connecting = false }) {
         if (!connecting) navigate(loginDestination(location.state?.from, user.role), { replace: true });
       }
     } catch (e) {
-      setError(e.message);
+      setError(cooldown.start(e) ? '' : e.message);
     } finally {
       setBusy(false);
     }
@@ -59,11 +63,11 @@ export default function AuthPage({ register, connecting = false }) {
               <label>
                 用户名
                 <input
-                  name="username"
+                  name="username" disabled={cooldown.locked}
                   required
-                  pattern="[A-Za-z0-9_]{3,64}"
-                  maxLength={64}
-                  title="3–64 位字母、数字或下划线"
+                  pattern={register ? "[A-Za-z0-9_]{3,64}" : undefined}
+                  maxLength={register ? 64 : undefined}
+                  title={register ? "3–64 位字母、数字或下划线" : undefined}
                   autoComplete="username"
                   placeholder={register ? "3–64 位字母、数字或下划线" : "输入用户名"}
                   value={data.username || ""}
@@ -75,11 +79,11 @@ export default function AuthPage({ register, connecting = false }) {
                   密码
                   <input
                     id="platform-password"
-                    name="password"
+                    name="password" disabled={cooldown.locked}
                     required
                     type={showPassword ? "text" : "password"}
-                    minLength={register ? 6 : 1}
-                    maxLength={72}
+                    minLength={register ? 6 : undefined}
+                    maxLength={register ? 72 : undefined}
                     autoComplete={register ? "new-password" : "current-password"}
                     placeholder={register ? "至少 6 个字符" : "输入密码"}
                     value={data.password || ""}
@@ -107,12 +111,12 @@ export default function AuthPage({ register, connecting = false }) {
                 </div>
               </fieldset>
             )}
-            {error && (
+            {(cooldown.message || error) && (
               <p className="auth-notice auth-error" role="alert">
-                {error}
+                {cooldown.message || error}
               </p>
             )}
-            <button className="auth-submit" type="submit" disabled={busy}>
+            <button className="auth-submit" type="submit" disabled={busy || cooldown.locked}>
               {busy
                 ? "正在提交…"
                 : register

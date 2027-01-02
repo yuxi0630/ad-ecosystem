@@ -59,6 +59,13 @@ public class VisitorController {
         return ApiResult.success(new Consent(saved.consent(), url, principal == null && saved.needsSync(), saved.synced(), saved.pending(), saved.version(), authorization.allowed(), authorization.version(), authorization.pending(), service.connectionReady()));
     }
 
+    public record Recheck(@NotBlank @Size(max=2048) String returnPath) {}
+    @PostMapping("/revalidate")
+    public ApiResult<?> revalidate(@CookieValue(name=COOKIE,required=false) String cookie,
+            @Valid @RequestBody Recheck input,HttpServletResponse response) {
+        response.setHeader("Cache-Control","no-store");
+        return ApiResult.success(java.util.Collections.singletonMap("syncUrl",service.recheck(cookieId(cookie),input.returnPath())));
+    }
     @GetMapping("/callback")
     public ResponseEntity<?> callback(@CookieValue(name = COOKIE, required = false) String cookie,
                                       @RequestParam UUID state, @RequestParam UUID code) {

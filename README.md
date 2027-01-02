@@ -86,8 +86,7 @@ ad-ecosystem/
 │   ├── security/                 后端登录限流、密码及会话安全
 │   └── server/                   媒体管理、站点接入及广告服务
 ├── database/                     本地新环境的数据库和角色初始化
-├── deploy/docker/                Docker 部署配置与镜像导出工具
-└── docs/assets.md                第三方图片来源与许可核对清单
+└── deploy/docker/                Docker 部署配置与镜像导出工具
 ```
 
 前端按 `src/api`（接口）、`src/hooks`（状态与交互）、`src/features`（业务页面）组织。后端按 `controller`（请求入口）、`service`（业务逻辑）、`dao`（数据库访问）划分；各站 `src/main/resources` 保存应用配置和 SQL，`src/test` 保存测试。

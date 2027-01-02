@@ -222,3 +222,14 @@ UPDATE users SET is_test_account=true,login_enabled=false,security_version=secur
 WHERE username='codex_browser_1228' AND NOT is_test_account
 AND NOT EXISTS(SELECT 1 FROM website_administrators a WHERE a.user_id=users.id);
 UPDATE articles SET is_test_data=true WHERE author='联调测试账号';
+
+-- Login boundaries and retryable anonymous-history association.
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS fresh_identity BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS visitor_account_links (
+ visitor_id UUID PRIMARY KEY REFERENCES visitors(id),
+ account_subject UUID NOT NULL, account_version BIGINT NOT NULL,
+ linked_at TIMESTAMPTZ NOT NULL, published_at TIMESTAMPTZ
+);
+-- A browser may have separate login boundaries for different accounts.
+ALTER TABLE visitor_account_links DROP CONSTRAINT IF EXISTS visitor_account_links_pkey;
+ALTER TABLE visitor_account_links ADD PRIMARY KEY(visitor_id,account_subject);

@@ -1,3 +1,4 @@
+import { useLoginCooldown } from '../../../../../shared/ui/useLoginCooldown.js';
 import RegistrationAuthorization from '../../../../../shared/ui/RegistrationAuthorization.jsx';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -17,10 +18,12 @@ export default function AuthPage({ auth, register = false }) {
   const from = typeof destination === 'string' && destination.startsWith('/') && !destination.startsWith('//')
     ? destination : '/';
   const label = register ? '注册' : '登录';
+  const cooldown = useLoginCooldown(register);
   if (auth.user) return <Navigate replace to={from} />;
 
   async function submit(event) {
     event.preventDefault();
+    if (cooldown.locked) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     if (register && fields.password !== fields.confirmPassword) {
       setError('两次输入的密码不一致。');
@@ -36,7 +39,7 @@ export default function AuthPage({ auth, register = false }) {
       });
       navigate(from, { replace: true });
     } catch (error) {
-      setError(error.message);
+      setError(cooldown.start(error) ? '' : error.message);
     } finally {
       setBusy(false);
     }
@@ -51,15 +54,15 @@ export default function AuthPage({ auth, register = false }) {
       </nav>
       <form className="auth-form" onSubmit={submit}>
         <div className={register ? 'auth-pair' : undefined}>
-          <label>用户名<input name="username" autoComplete="username" required maxLength={24}
+          <label>用户名<input name="username" disabled={cooldown.locked} autoComplete="username" required maxLength={register ? 24 : undefined}
             placeholder={register ? '3–24 位字母、数字或下划线' : '输入用户名'} /></label>
           {register && <label>昵称<input name="nickname" autoComplete="nickname" required maxLength={24} placeholder="在社区显示的名字" /></label>}
         </div>
         <div className={register ? 'auth-pair' : undefined}>
           <div className="auth-password">
-            <label>密码<input id="social-password" name="password" type={showPassword ? 'text' : 'password'}
+            <label>密码<input id="social-password" name="password" disabled={cooldown.locked} type={showPassword ? 'text' : 'password'}
               autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 6 : undefined}
-              maxLength={64} placeholder={register ? '至少 6 个字符' : '输入密码'} /></label>
+              maxLength={register ? 64 : undefined} placeholder={register ? '至少 6 个字符' : '输入密码'} /></label>
             <button className="password-visibility" type="button" aria-controls="social-password"
               aria-label={showPassword ? '隐藏密码' : '显示密码'} data-password-visible={showPassword}
               onClick={() => setShowPassword(value => !value)} />
@@ -82,8 +85,8 @@ export default function AuthPage({ auth, register = false }) {
             maxLength={channel === 'email' ? 254 : 16} /></label>
         </div>}
       {register && <RegistrationAuthorization />}
-        {(error || auth.error) && <p className="error" role="alert">{error || auth.error}</p>}
-        <button className="activity-primary" disabled={busy || auth.loading}>{busy ? '处理中…' : label}</button>
+        {(cooldown.message || error || auth.error) && <p className="error" role="alert">{cooldown.message || error || auth.error}</p>}
+        <button className="activity-primary" disabled={busy || auth.loading || cooldown.locked}>{busy ? '处理中…' : label}</button>
       </form>
     </section>
   );

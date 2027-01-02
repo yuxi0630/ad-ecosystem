@@ -53,6 +53,11 @@ public class SocialDao {
             rs.getString("password_hash")), name).stream().findFirst().orElse(null);
     }
 
+    public boolean loginDisabled(String username) {
+        return Boolean.TRUE.equals(db.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM users WHERE username=? AND NOT login_enabled)", Boolean.class, username));
+    }
+
     public List<PendingContact> pendingContactsForTarget(String target) {
         return db.query(PENDING_CONTACTS.replace("AND NOT registration_contact_published", "AND (NOT registration_contact_published OR registration_contact_target IS DISTINCT FROM ?)") + " ORDER BY id LIMIT 20", CONTACT,target);
     }

@@ -43,3 +43,17 @@ test('media requests preserve network errors and handle non-JSON failures', asyn
     globalThis.fetch = originalFetch;
   }
 });
+
+test('login lockout preserves the server retry interval for the countdown', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => url.endsWith('/auth/csrf')
+    ? Response.json({ code: 'SUCCESS', data: { headerName: 'X-CSRF', token: 'token' } })
+    : Response.json({ message: '登录已锁定' }, { status: 429, headers: { 'Retry-After': '600' } });
+  try {
+    await assert.rejects(createMediaRequest('/api')('/auth/login', { method: 'POST' }), {
+      status: 429, retryAfterSeconds: 600,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

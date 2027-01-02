@@ -8,6 +8,7 @@ const proxy = {
 
 export default defineConfig({cacheDir:".cache/vite",
   plugins: [react()],
+  resolve: { dedupe: ['react', 'react-dom', 'react-router-dom'] },
   server: {
     port: 3002,
     strictPort: true,

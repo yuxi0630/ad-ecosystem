@@ -59,11 +59,16 @@ public class VisitorService {
         return choice.synced() && choice.allowed() ? id : null;
     }
 
+    public String recheck(UUID id,String path) {
+        if(id==null || !dao.get(id).allowed()) return null;
+        dao.invalidateSync(id);
+        return start(id,path);
+    }
     public String start(UUID id, String path) {
         UUID state = UUID.randomUUID();
         if (!dao.start(id, state, safePath(path))) return null;
         try {
-            var result = platform.call("POST", "/api/site/identity/start", Map.of("visitorId", id, "state", state));
+            var result = platform.call("POST", "/api/site/identity/start", Map.of("visitorId", id, "state", state, "freshIdentity", dao.freshIdentity(id)));
             var ticket = UUID.fromString(result.path("ticket").asText());
             return publicPlatform.resolve("/api/identity/sync?ticket=" + ticket).toString();
         } catch (ResponseStatusException | IllegalArgumentException e) {

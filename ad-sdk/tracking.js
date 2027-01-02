@@ -6,7 +6,7 @@ export function createTracking(request) {
 
   return {
     trackImpression(element, deliveryId, onQueued) {
-      // Prepare before navigation so the first click can use a keepalive request.
+      // The site client reuses/collapses this prefetch across placements and rotations.
       request('/auth/csrf').catch(() => {});
       if (!('IntersectionObserver' in window)) return () => {};
       let timer;

@@ -27,7 +27,7 @@ public class MvcInterceptors implements WebMvcConfigurer {
             .requestMatchers(paths(HttpMethod.POST, "/api/publisher-authorization")).hasRole("MERCHANT")
             .requestMatchers(paths(HttpMethod.GET, "/api/auth/csrf", "/api/session", "/api/products", "/api/products/*",
                     "/api/products/*/reviews", "/api/categories", "/api/tags", "/api/identity/**")).permitAll()
-            .requestMatchers(paths(HttpMethod.POST, "/api/login", "/api/register", "/api/identity/consent", "/api/events/browse")).permitAll()
+            .requestMatchers(paths(HttpMethod.POST, "/api/login", "/api/register", "/api/identity/consent", "/api/identity/revalidate", "/api/events/browse")).permitAll()
             .requestMatchers(paths(null, "/api/profile", "/api/logout")).authenticated()
             .requestMatchers(paths(null, "/api/merchant/**", "/api/products/**", "/api/categories", "/api/tags",
                     "/api/submissions/**")).hasRole("MERCHANT")

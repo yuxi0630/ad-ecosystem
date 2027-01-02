@@ -70,7 +70,7 @@ class AccountBrowseTest {
     @Test void anonymousBrowseUpdatesOnlyMappedBrowser() {
         UUID browser = UUID.randomUUID();
         when(identities.lockConsented(site,local,3)).thenReturn(true);
-        when(identities.resolve(site,local)).thenReturn(browser);
+        when(identities.resolveAt(eq(site),eq(local),any())).thenReturn(browser);
         when(identities.lockAuthorized(browser)).thenReturn(true);
         var product = mock(com.adplatform.dto.ProductRequests.CatalogProduct.class);
         when(product.promotable()).thenReturn(true);

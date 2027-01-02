@@ -1,3 +1,4 @@
+import { useLoginCooldown } from '../../../../../shared/ui/useLoginCooldown.js';
 import RegistrationAuthorization from '../../../../../shared/ui/RegistrationAuthorization.jsx';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -16,8 +17,11 @@ export default function Account({ register = false }) {
   const location = useLocation();
   const action = register ? '注册' : '登录';
 
+  const cooldown = useLoginCooldown(register);
+
   async function submit(event) {
     event.preventDefault();
+    if (cooldown.locked) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     setError('');
     setPending(true);
@@ -34,7 +38,7 @@ export default function Account({ register = false }) {
         navigate(loginDestination(target, account.role), { replace: true });
       }
     } catch (err) {
-      setError(err.message);
+      setError(cooldown.start(err) ? '' : err.message);
     } finally {
       setPending(false);
     }
@@ -48,12 +52,12 @@ export default function Account({ register = false }) {
           <Link to="/register" aria-current={register ? 'page' : undefined}>注册</Link>
         </nav>
       <form className="account-form" onSubmit={submit}>
-          <label>用户名<input name="username" required minLength={3} maxLength={64} autoComplete="username"
+          <label>用户名<input name="username" disabled={cooldown.locked} required minLength={register ? 3 : undefined} maxLength={register ? 64 : undefined} autoComplete="username"
             pattern={register ? '[A-Za-z0-9_]{3,64}' : undefined}
             placeholder={register ? '3–64 位字母、数字或下划线' : '输入用户名'} /></label>
           <div className="account-password">
-            <label>密码<input id="shop-password" type={showPassword ? 'text' : 'password'} name="password" required minLength={6}
-              maxLength={72} placeholder={register ? '至少 6 个字符' : '输入密码'}
+            <label>密码<input id="shop-password" type={showPassword ? 'text' : 'password'} name="password" disabled={cooldown.locked} required minLength={register ? 6 : undefined}
+              maxLength={register ? 72 : undefined} placeholder={register ? '至少 6 个字符' : '输入密码'}
               autoComplete={register ? 'new-password' : 'current-password'} /></label>
             <button className="password-visibility" type="button" aria-controls="shop-password"
               aria-label={showPassword ? '隐藏密码' : '显示密码'} data-password-visible={showPassword}
@@ -69,8 +73,8 @@ export default function Account({ register = false }) {
               maxLength={channel === 'email' ? 254 : 16} /></label>
           </div>}
       {register && <RegistrationAuthorization />}
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={pending}>{pending ? '提交中…' : action}</button>
+        {(cooldown.message || error) && <p role="alert">{cooldown.message || error}</p>}
+        <button type="submit" disabled={pending || cooldown.locked}>{pending ? '提交中…' : action}</button>
       </form>
     </div>
   </section>;

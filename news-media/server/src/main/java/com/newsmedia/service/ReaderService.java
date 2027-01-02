@@ -70,10 +70,13 @@ public class ReaderService {
     }
 
     public Reader authenticate(String username, String password) {
-        checkLength(password);
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new org.springframework.security.authentication.BadCredentialsException("用户名或密码错误");
         var account = readers.account(username);
+        if (account == null && readers.loginDisabled(username))
+            throw new org.springframework.security.authentication.DisabledException("账号已停用");
         if (!passwords.matches(password, account == null ? unknownUserHash : account.passwordHash()) || account == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "账号或密码错误");
+            throw new org.springframework.security.authentication.BadCredentialsException("用户名或密码错误");
         }
         return account.reader();
     }

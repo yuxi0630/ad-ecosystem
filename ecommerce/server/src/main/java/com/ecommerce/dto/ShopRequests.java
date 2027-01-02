@@ -8,8 +8,7 @@ import java.util.List;
 public final class ShopRequests {
     private ShopRequests() {}
 
-    public record Login(@NotBlank @Size(max = 64) String username,
-                        @NotBlank @Size(max = 72) String password) {}
+    public record Login(@NotBlank String username, @NotBlank String password) {}
     public record Registration(@NotBlank @Pattern(regexp = "[a-zA-Z0-9_]{3,64}") String username,
                                @NotBlank @Size(min = 6, max = 72) String password,
                                @NotNull @Valid RegistrationContact contact,

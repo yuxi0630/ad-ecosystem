@@ -1,3 +1,4 @@
+import { useLoginCooldown } from '../../../../../shared/ui/useLoginCooldown.js';
 import RegistrationAuthorization from '../../../../../shared/ui/RegistrationAuthorization.jsx';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -14,8 +15,11 @@ export default function ReaderAccount({ register, onLogin }) {
   const returnTo = authorizationReturn?.startsWith('/publisher-authorization?') ? authorizationReturn : null;
   const navigate = useNavigate();
 
+  const cooldown = useLoginCooldown(register);
+
   async function submit(event) {
     event.preventDefault();
+    if (cooldown.locked) return;
     const { username, password, recipient, advertisingAuthorized } = Object.fromEntries(new FormData(event.currentTarget));
     const contact = register ? { channel, recipient: recipient.trim() } : null;
     setPending(true);
@@ -27,7 +31,7 @@ export default function ReaderAccount({ register, onLogin }) {
       onLogin(user);
       navigate(returnTo || state?.from || '/', { replace: true });
     } catch (exception) {
-      setError(exception.message);
+      setError(cooldown.start(exception) ? '' : exception.message);
     } finally {
       setPending(false);
     }
@@ -41,14 +45,14 @@ export default function ReaderAccount({ register, onLogin }) {
     </nav>
     <form onSubmit={submit}>
       <label className="reader-field">用户名
-        <input name="username" autoComplete="username" required pattern="[A-Za-z0-9_]{3,24}"
-          title="3 至 24 位英文字母、数字或下划线" placeholder={register ? '3–24 位字母、数字或下划线' : '输入用户名'} />
+        <input name="username" disabled={cooldown.locked} autoComplete="username" required pattern={register ? "[A-Za-z0-9_]{3,24}" : undefined}
+          title={register ? "3 至 24 位英文字母、数字或下划线" : undefined} placeholder={register ? '3–24 位字母、数字或下划线' : '输入用户名'} />
       </label>
       <div className="reader-field">
         <label htmlFor="reader-password">密码</label>
         <div className="reader-password">
-          <input id="reader-password" name="password" type={showPassword ? 'text' : 'password'}
-            autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 6 : undefined} maxLength={72}
+          <input id="reader-password" name="password" disabled={cooldown.locked} type={showPassword ? 'text' : 'password'}
+            autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? 6 : undefined} maxLength={register ? 72 : undefined}
             placeholder={register ? '至少 6 个字符' : '输入密码'} />
           <button className="password-visibility" type="button" aria-controls="reader-password"
             aria-label={showPassword ? '隐藏密码' : '显示密码'} data-password-visible={showPassword}
@@ -68,8 +72,8 @@ export default function ReaderAccount({ register, onLogin }) {
         </label>
       </div>}
       {register && <RegistrationAuthorization />}
-      {error && <p className="reader-account-error" role="alert">{error}</p>}
-      <button className="reader-account-submit" disabled={pending}>{pending ? '提交中…' : register ? '注册' : '登录'}</button>
+      {(cooldown.message || error) && <p className="reader-account-error" role="alert">{cooldown.message || error}</p>}
+      <button className="reader-account-submit" disabled={pending || cooldown.locked}>{pending ? '提交中…' : register ? '注册' : '登录'}</button>
     </form>
   </section>;
 }

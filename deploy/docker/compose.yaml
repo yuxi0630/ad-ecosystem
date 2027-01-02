@@ -42,7 +42,7 @@
       }
     },
     "ad-platform": {
-      "image": "adeco/ad-platform:migration-20261230",
+      "image": "adeco/ad-platform:release-20270102-1638",
       "build": "./build/ad-platform",
       "restart": "unless-stopped",
       "init": true,
@@ -134,7 +134,7 @@
       }
     },
     "ecommerce": {
-      "image": "adeco/ecommerce:migration-20261230",
+      "image": "adeco/ecommerce:release-20270102-1638",
       "build": "./build/ecommerce",
       "restart": "unless-stopped",
       "init": true,
@@ -226,7 +226,7 @@
       }
     },
     "news-media": {
-      "image": "adeco/news-media:migration-20261230",
+      "image": "adeco/news-media:release-20270102-1638",
       "build": "./build/news-media",
       "restart": "unless-stopped",
       "init": true,
@@ -318,7 +318,7 @@
       }
     },
     "social-media": {
-      "image": "adeco/social-media:migration-20261230",
+      "image": "adeco/social-media:release-20270102-1638",
       "build": "./build/social-media",
       "restart": "unless-stopped",
       "init": true,
@@ -370,7 +370,7 @@
       }
     },
     "web": {
-      "image": "adeco/web:migration-20261230",
+      "image": "adeco/web:release-20270102-1638",
       "build": "./build/web",
       "restart": "unless-stopped",
       "mem_limit": "64m",

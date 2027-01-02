@@ -62,3 +62,35 @@ test('registered account authorization works when optional cookies are refused',
   assert.equal(calls[1].path,'/events/browse');
   assert.equal(calls[1].options.body.accountConsentVersion,1);
 });
+
+test('a synced browser revalidates once and consumes its callback marker without a redirect loop', async () => {
+  const values = new Map();
+  globalThis.sessionStorage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const originalReplace = location.replace;
+  const redirects = [];
+  location.replace = url => redirects.push(url);
+  const calls = [];
+  const request = async (path, options) => {
+    calls.push({ path, options });
+    return path === '/identity/revalidate' ? { syncUrl: '/sync?ticket=one' }
+      : { choice: 'granted', synced: true, pending: false, version: 1 };
+  };
+  try {
+    const first = createPersonalization(request);
+    await first.initializePersonalization();
+    await first.refreshPersonalization();
+    await first.trackProductView(1, 'waiting');
+    assert.deepEqual(redirects, ['/sync?ticket=one']);
+    assert.equal(calls.filter(call => call.path === '/identity/revalidate').length, 1);
+    assert.equal(calls.filter(call => call.path === '/events/browse').length, 0);
+    const returning = createPersonalization(request);
+    await returning.initializePersonalization();
+    await returning.trackProductView(1, 'returned');
+    assert.equal(calls.filter(call => call.path === '/identity/revalidate').length, 1);
+    assert.equal(calls.filter(call => call.path === '/events/browse').length, 1);
+    assert.equal(values.size, 0);
+  } finally {
+    delete globalThis.sessionStorage;
+    location.replace = originalReplace;
+  }
+});

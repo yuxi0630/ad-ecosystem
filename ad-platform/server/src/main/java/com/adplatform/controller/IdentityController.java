@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api")
 public class IdentityController {
-    record SyncStart(@NotNull UUID visitorId, @NotNull UUID state) {}
+    record SyncStart(@NotNull UUID visitorId, @NotNull UUID state,boolean freshIdentity) {}
     record Claim(@NotNull UUID visitorId, @NotNull UUID state, @NotNull UUID code) {}
     record Revoke(@NotNull UUID visitorId) {}
     record Consent(@NotNull UUID visitorId, @NotBlank @Pattern(regexp="granted|denied") String choice,
@@ -36,7 +36,7 @@ public class IdentityController {
     public ApiResult<?> start(HttpServletRequest request, HttpServletResponse response) throws IOException {
         var verified = requests.read(request, response, SyncStart.class);
         var input = verified.input();
-        return ApiResult.success(Map.of("ticket", service.start(verified.site(), input.visitorId(), input.state())));
+        return ApiResult.success(Map.of("ticket", service.start(verified.site(), input.visitorId(), input.state(),input.freshIdentity())));
     }
 
     @GetMapping("/identity/sync")

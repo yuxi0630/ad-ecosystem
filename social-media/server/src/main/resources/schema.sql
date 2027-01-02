@@ -233,3 +233,14 @@ WHERE NOT is_test_account AND id IN (
 ) AND NOT EXISTS(SELECT 1 FROM website_administrators a WHERE a.user_id=users.id);
 UPDATE posts SET is_test_data=true WHERE owner_id IN (SELECT id FROM users WHERE is_test_account)
 OR title='联调临时动态：验证本人删除、评论隐藏与会话保持。测试结束后归档。';
+
+-- Login boundaries and retryable anonymous-history association.
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS fresh_identity BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS visitor_account_links (
+ visitor_id UUID PRIMARY KEY REFERENCES visitors(id),
+ account_subject UUID NOT NULL, account_version BIGINT NOT NULL,
+ linked_at TIMESTAMPTZ NOT NULL, published_at TIMESTAMPTZ
+);
+-- A browser may have separate login boundaries for different accounts.
+ALTER TABLE visitor_account_links DROP CONSTRAINT IF EXISTS visitor_account_links_pkey;
+ALTER TABLE visitor_account_links ADD PRIMARY KEY(visitor_id,account_subject);

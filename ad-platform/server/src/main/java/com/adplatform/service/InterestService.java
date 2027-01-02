@@ -60,7 +60,7 @@ public class InterestService {
         if (account != null ? !accountAllowed : !cookieAllowed) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "未获得个性化授权");
         }
-        var id = cookieAllowed ? identities.resolve(site.siteId(), visitor) : null;
+        var id = cookieAllowed ? identities.resolveAt(site.siteId(), visitor,time) : null;
         if (id != null && !identities.lockAuthorized(id)) id = null;
         UUID accountProfile = account == null ? null : AccountContactService.accountProfile(site, account);
         if (accountProfile != null) {
@@ -79,6 +79,13 @@ public class InterestService {
         boolean created = interests.insert(eventId, id, accountProfile, browse);
         if (created) {
             persist(id, profile(id, now).weights());
+            if(account==null) {
+                var linked=interests.claimedProfile(id,time);
+                if(linked!=null) {
+                    interests.attachAnonymous(id,linked);
+                    persist(linked,profile(linked,now).weights());
+                }
+            }
         }
         LOG.info("browse event={} result={}", eventId, created ? "stored" : "duplicate");
     }
@@ -94,6 +101,36 @@ public class InterestService {
             for (String tag : event.tags()) tags.merge(tag, weight, Double::sum);
         }
         return new Profile(history, new Weights(normalize(categories), normalize(tags)));
+    }
+
+    @Transactional
+    public void associate(SignedSite site,UUID localVisitor,UUID subject,long version,OffsetDateTime boundary,UUID profile) {
+        if(boundary.isAfter(OffsetDateTime.now().plusMinutes(5)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"关联时间无效");
+        if(!identities.lockAccountConsented(site.siteId(),subject,version) || !identities.lockConsented(site.siteId(),localVisitor))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"未获得个性化授权");
+        UUID browser=identities.resolve(site.siteId(),localVisitor);
+        if(browser==null || profile==null) throw new ResponseStatusException(HttpStatus.CONFLICT,"访客或账号关联尚未就绪");
+        identities.ensureProfile(profile);
+        if(!identities.lockAuthorized(browser) || !identities.lockAuthorized(profile))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"兴趣档案不可用");
+        if(!interests.claim(browser,profile,site.siteId(),subject,version,boundary)) return;
+        interests.attachAnonymous(browser,profile);
+        var now=OffsetDateTime.now();
+        persist(profile,profile(profile,now).weights());
+        if(profile(browser,now).history().isEmpty()) interests.deleteProfile(browser);
+        else persist(browser,profile(browser,now).weights());
+    }
+
+    @Transactional
+    public void reconcileBrowser(UUID previous,UUID next) {
+        interests.reconcileBrowser(previous,next);
+        var now=OffsetDateTime.now();
+        for(UUID id:List.of(previous,next)) {
+            var rebuilt=profile(id,now);
+            if(rebuilt.history().isEmpty()) interests.deleteProfile(id);
+            else persist(id,rebuilt.weights());
+        }
     }
 
     double browseWeight(BrowseEvent event, OffsetDateTime now) {

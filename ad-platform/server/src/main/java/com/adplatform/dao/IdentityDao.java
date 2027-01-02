@@ -6,7 +6,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class IdentityDao {
-    public record SyncTicket(UUID ticket, UUID site, UUID localVisitor, UUID state, String callback) {}
+    public record SyncTicket(UUID ticket, UUID site, UUID localVisitor, UUID state, String callback,boolean freshIdentity) {
+        public SyncTicket(UUID ticket,UUID site,UUID localVisitor,UUID state,String callback) {this(ticket,site,localVisitor,state,callback,false);}
+    }
     public record Redirect(UUID state, String callback) {}
     private final JdbcTemplate db;
     public IdentityDao(JdbcTemplate db) { this.db = db; }
@@ -44,20 +46,24 @@ public class IdentityDao {
     }
 
     public void clearAccount(UUID profile) {
-        // Remove account-linked events from both account and browser histories.
-        db.update("""
-            DELETE FROM user_interest_profiles WHERE visitor_id=? OR visitor_id IN
-                (SELECT platform_visitor_id FROM browse_events WHERE account_profile_id=?)
-            """, profile, profile);
+        // Remove this account's association, preserving independently consented guest events.
+        db.update("DELETE FROM anonymous_event_accounts WHERE account_profile_id=?",profile);
+        db.update("DELETE FROM anonymous_history_links WHERE account_profile_id=?",profile);
+        db.update("DELETE FROM user_interest_profiles WHERE visitor_id=?",profile);
         db.update("DELETE FROM browse_events WHERE platform_visitor_id=? OR account_profile_id=?", profile, profile);
     }
 
     public void start(SyncTicket ticket) {
         db.update("DELETE FROM cookie_sync_tickets WHERE expires_at < now()");
         db.update("""
-            INSERT INTO cookie_sync_tickets(ticket,site_id,local_visitor_id,state,callback)
-            VALUES (?,?,?,?,?)
-            """, ticket.ticket(), ticket.site(), ticket.localVisitor(), ticket.state(), ticket.callback());
+            INSERT INTO cookie_sync_tickets(ticket,site_id,local_visitor_id,state,callback,fresh_identity)
+            VALUES (?,?,?,?,?,?)
+            """, ticket.ticket(), ticket.site(), ticket.localVisitor(), ticket.state(), ticket.callback(),ticket.freshIdentity());
+    }
+
+    public boolean freshTicket(UUID ticket) {
+        return db.query("SELECT fresh_identity FROM cookie_sync_tickets WHERE ticket=? AND expires_at>now()",
+            (rs,row)->rs.getBoolean(1),ticket).stream().findFirst().orElse(false);
     }
 
     public boolean hasVisitor(UUID id) {
@@ -102,11 +108,48 @@ public class IdentityDao {
     }
 
     public UUID resolve(UUID site, UUID visitor) {
+        return resolveAt(site,visitor,java.time.OffsetDateTime.now());
+    }
+
+    public UUID resolveAt(UUID site,UUID visitor,java.time.OffsetDateTime time) {
         if (visitor == null) return null;
         return db.query("""
-            SELECT m.platform_visitor_id FROM cookie_identity_mapping m JOIN platform_visitors p ON p.id=m.platform_visitor_id
-            WHERE m.site_id=? AND m.local_visitor_id=? AND p.authorized
+            WITH RECURSIVE lineage(id,depth) AS (
+                SELECT platform_visitor_id,0 FROM cookie_identity_mapping WHERE site_id=? AND local_visitor_id=?
+                UNION ALL SELECT r.next_id,l.depth+1 FROM lineage l JOIN visitor_identity_rotations r ON r.previous_id=l.id
+                    WHERE l.depth<64
+            ) SELECT p.id FROM lineage l JOIN platform_visitors p ON p.id=l.id AND p.authorized
+            ORDER BY l.depth DESC LIMIT 1
             """, (rs, row) -> rs.getObject(1, UUID.class), site, visitor).stream().findFirst().orElse(null);
+    }
+
+    public UUID canonical(UUID id) {
+        if(id==null) return null;
+        return db.query("""
+            WITH RECURSIVE lineage(id,depth) AS (
+                SELECT ?::uuid,0 UNION ALL SELECT r.next_id,l.depth+1 FROM lineage l
+                JOIN visitor_identity_rotations r ON r.previous_id=l.id WHERE l.depth<64
+            ) SELECT p.id FROM lineage l JOIN platform_visitors p ON p.id=l.id AND p.authorized ORDER BY depth DESC LIMIT 1
+            """,(rs,row)->rs.getObject(1,UUID.class),id).stream().findFirst().orElse(null);
+    }
+
+    public UUID ticketVisitor(UUID ticket) {
+        return db.query("""
+            SELECT m.platform_visitor_id FROM cookie_sync_tickets t JOIN cookie_identity_mapping m
+                ON m.site_id=t.site_id AND m.local_visitor_id=t.local_visitor_id
+            WHERE t.ticket=? AND t.expires_at>now() AND t.code IS NULL
+            """,(rs,row)->rs.getObject(1,UUID.class),ticket).stream().findFirst().orElse(null);
+    }
+
+    public boolean rotate(UUID previous,UUID next) {
+        if(previous==null || next==null || previous.equals(next)) return false;
+        return db.update("""
+            INSERT INTO visitor_identity_rotations(previous_id,next_id,rotated_at)
+            SELECT old.id,new.id,new.created_at FROM platform_visitors old CROSS JOIN platform_visitors new
+            WHERE old.id=? AND new.id=? AND old.authorized AND new.authorized AND old.created_at<new.created_at
+                AND NOT EXISTS(SELECT 1 FROM registered_account_contacts a WHERE a.profile_id IN(old.id,new.id))
+            ON CONFLICT DO NOTHING
+            """,previous,next)==1;
     }
 
     public boolean lockAuthorized(UUID id) {
@@ -118,6 +161,12 @@ public class IdentityDao {
         db.update("DELETE FROM cookie_sync_tickets WHERE site_id=? AND local_visitor_id=?", site, localVisitor);
         UUID id = resolve(site, localVisitor);
         if (id == null) return;
+        // Preserve already-associated history under its separately authorized account.
+        db.update("""
+            UPDATE browse_events b SET platform_visitor_id=a.account_profile_id,account_profile_id=a.account_profile_id
+            FROM anonymous_event_accounts a WHERE a.site_id=b.site_id AND a.event_id=b.event_id
+                AND b.platform_visitor_id=? AND b.account_profile_id IS NULL
+            """,id);
         db.update("UPDATE platform_visitors SET authorized=false WHERE id=?", id);
         db.update("""
             DELETE FROM user_interest_profiles WHERE visitor_id=? OR visitor_id IN

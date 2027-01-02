@@ -43,7 +43,8 @@ public class ApiErrors {
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<?> auth(AuthenticationException exception) {
         LOG.warn("authentication result=rejected type={}", exception.getClass().getSimpleName());
-        return error(401, "账号或密码错误，或账号已停用");
+        return error(exception instanceof org.springframework.security.authentication.DisabledException ? 403 : 401,
+            exception instanceof org.springframework.security.authentication.DisabledException ? "账号已停用" : "用户名或密码错误");
     }
 
     @ExceptionHandler(DuplicateKeyException.class)

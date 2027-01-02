@@ -14,6 +14,9 @@ public class VisitorDao {
     private final JdbcTemplate db;
     public VisitorDao(JdbcTemplate db) { this.db = db; }
 
+    public boolean freshIdentity(UUID id) {
+        return Boolean.TRUE.equals(db.queryForObject("SELECT fresh_identity FROM visitors WHERE id=?",Boolean.class,id));
+    }
     public void ensureVisitor(UUID id) {
         db.update("INSERT INTO visitors(id,consent) VALUES (?,'denied') ON CONFLICT DO NOTHING",id);
     }
@@ -71,7 +74,7 @@ public class VisitorDao {
 
     public void finish(UUID id, UUID state) {
         db.update("""
-            UPDATE visitors SET sync_state=NULL,return_path=NULL,state_expiry=NULL,synced=true
+            UPDATE visitors SET sync_state=NULL,return_path=NULL,state_expiry=NULL,synced=true,fresh_identity=false
             WHERE id=? AND sync_state=? AND consent='granted' AND NOT pending_revoke
             """, id, state);
     }

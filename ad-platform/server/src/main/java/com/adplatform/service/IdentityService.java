@@ -14,17 +14,25 @@ import org.springframework.web.server.ResponseStatusException;
 public class IdentityService {
     private static final Logger LOG = LoggerFactory.getLogger(IdentityService.class);
     private final IdentityDao dao;
+    private InterestService interests;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setInterests(InterestService interests) {this.interests=interests;}
     public IdentityService(IdentityDao dao) { this.dao = dao; }
 
     @Transactional
     public UUID start(SignedSite site, UUID localVisitor, UUID state) {
+        return start(site,localVisitor,state,false);
+    }
+
+    @Transactional
+    public UUID start(SignedSite site, UUID localVisitor, UUID state,boolean freshIdentity) {
         if (!dao.lockConsented(site.siteId(), localVisitor)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "请先允许个性化广告");
         }
         URI origin = siteUri(site.websiteUrl());
         UUID id = UUID.randomUUID();
         dao.start(new IdentityDao.SyncTicket(id, site.siteId(), localVisitor, state,
-            origin.resolve("/api/identity/callback").toString()));
+            origin.resolve("/api/identity/callback").toString(),freshIdentity));
         return id;
     }
 
@@ -41,7 +49,10 @@ public class IdentityService {
 
     @Transactional
     public SyncRedirect browser(UUID ticket, UUID cookie) {
-        UUID visitor = cookie;
+        if(cookie!=null) dao.lockAuthorized(cookie);
+        UUID previous=dao.canonical(cookie);
+        UUID mapped=dao.canonical(dao.ticketVisitor(ticket));
+        UUID visitor=previous==null?mapped:previous;
         if (!dao.hasVisitor(visitor)) {
             visitor = UUID.randomUUID();
             dao.createVisitor(visitor);
@@ -52,6 +63,8 @@ public class IdentityService {
             LOG.warn("cookie synchronization result=rejected");
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "同步凭证无效或已过期");
         }
+        // Only a valid browser-mediated ticket may reconcile this browser's epochs.
+        if(dao.rotate(mapped,visitor) && interests!=null) interests.reconcileBrowser(mapped,visitor);
         return new SyncRedirect(visitor,
             URI.create(redirect.callback() + "?code=" + code + "&state=" + redirect.state()));
     }

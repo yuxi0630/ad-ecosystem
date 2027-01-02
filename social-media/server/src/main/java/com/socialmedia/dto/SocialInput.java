@@ -5,7 +5,7 @@ import jakarta.validation.Valid;
 
 public final class SocialInput {
     private SocialInput() {}
-    public record Login(@NotBlank @Size(max = 24) String username, @NotBlank @Size(max = 72) String password) {}
+    public record Login(@NotBlank String username, @NotBlank String password) {}
     public record Registration(@NotBlank @Pattern(regexp = "[a-zA-Z0-9_]{3,24}") String username,
                                @NotBlank @Size(min = 6, max = 72) String password,
                                @NotBlank @Size(max = 24) String nickname,

@@ -357,3 +357,35 @@ CREATE TABLE IF NOT EXISTS login_attempts (
  locked_until TIMESTAMPTZ,last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS login_attempts_expiry_idx ON login_attempts(last_attempt_at);
+
+-- Anonymous history can be claimed once; event keys remain unchanged for deduplication.
+ALTER TABLE cookie_sync_tickets ADD COLUMN IF NOT EXISTS fresh_identity BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS anonymous_history_claims (
+ visitor_id UUID PRIMARY KEY REFERENCES platform_visitors(id),
+ account_profile_id UUID NOT NULL REFERENCES platform_visitors(id),
+ site_id UUID NOT NULL REFERENCES site_credentials(site_id), account_subject UUID NOT NULL,
+ account_version BIGINT NOT NULL, linked_at TIMESTAMPTZ NOT NULL
+);
+-- Browser identity epochs: follow explicit logout across already-synced sites.
+CREATE TABLE IF NOT EXISTS visitor_identity_rotations (
+ previous_id UUID PRIMARY KEY REFERENCES platform_visitors(id),
+ next_id UUID NOT NULL REFERENCES platform_visitors(id),
+ rotated_at TIMESTAMPTZ NOT NULL,
+ CHECK(previous_id<>next_id)
+);
+-- Non-destructive login association: original guest events remain browser-owned.
+CREATE TABLE IF NOT EXISTS anonymous_history_links (
+ visitor_id UUID NOT NULL REFERENCES platform_visitors(id),
+ account_profile_id UUID NOT NULL REFERENCES platform_visitors(id),
+ site_id UUID NOT NULL REFERENCES site_credentials(site_id),account_subject UUID NOT NULL,
+ account_version BIGINT NOT NULL,linked_at TIMESTAMPTZ NOT NULL,
+ PRIMARY KEY(visitor_id,account_profile_id)
+);
+INSERT INTO anonymous_history_links SELECT * FROM anonymous_history_claims ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS anonymous_event_accounts (
+ site_id UUID NOT NULL,event_id UUID NOT NULL,
+ account_profile_id UUID NOT NULL REFERENCES platform_visitors(id),
+ PRIMARY KEY(site_id,event_id),
+ FOREIGN KEY(site_id,event_id) REFERENCES browse_events(site_id,event_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS anonymous_event_account_idx ON anonymous_event_accounts(account_profile_id);

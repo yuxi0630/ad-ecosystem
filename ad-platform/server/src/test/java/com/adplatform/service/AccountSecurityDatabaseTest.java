@@ -36,7 +36,9 @@ class AccountSecurityDatabaseTest {
         source=new DriverManagerDataSource(url+"?currentSchema="+schema,user,password);db=new JdbcTemplate(source);
         db.execute("CREATE TABLE "+table+"(id BIGINT PRIMARY KEY,username VARCHAR(64) UNIQUE NOT NULL,password_hash VARCHAR(100) NOT NULL)");
         String ddl=Files.readString(Path.of("src/main/resources/schema.sql"));
-        String migration=ddl.substring(ddl.lastIndexOf("-- Persistent login lockout"));db.execute(migration);db.execute(migration);
+        int start=ddl.lastIndexOf("-- Persistent login lockout");
+        int end=ddl.indexOf(";",ddl.indexOf("CREATE INDEX IF NOT EXISTS login_attempts_expiry_idx",start))+1;
+        String migration=ddl.substring(start,end);db.execute(migration);db.execute(migration);
         db.update("INSERT INTO "+table+"(id,username,password_hash) VALUES(1,'alice','old'),(2,'bob','old')");
         security=new AccountSecurity(db,new DataSourceTransactionManager(source),table,clock);
     }
@@ -45,11 +47,11 @@ class AccountSecurityDatabaseTest {
     }
     @Test void locksAfterFiveFailuresSurvivesRestartAndExpiresWithoutExtension() {
         for(int i=0;i<4;i++) assertFalse(security.login("alice",()->401).locked());
-        assertTrue(security.login("alice",()->401).locked());
+        assertEquals(new AccountSecurity.Attempt(true,600,5),security.login("alice",()->401));
         var restarted=new AccountSecurity(db,new DataSourceTransactionManager(source),table,clock);
         assertTrue(restarted.login("alice",()->{fail("Locked account must not check its password");return 200;}).locked());
         assertFalse(security.login("bob",()->200).locked());
-        clock.advance(Duration.ofSeconds(299));assertTrue(restarted.login("alice",()->200).locked());
+        clock.advance(Duration.ofSeconds(599));assertTrue(restarted.login("alice",()->200).locked());
         clock.advance(Duration.ofSeconds(1));assertFalse(restarted.login("alice",()->200).locked());
         assertEquals(0,db.queryForObject("SELECT count(*) FROM login_attempts WHERE username='alice'",Integer.class));
     }
@@ -58,8 +60,9 @@ class AccountSecurityDatabaseTest {
         security.login("alice",()->200);
         for(int i=0;i<4;i++) assertFalse(security.login("alice",()->401).locked());
         assertFalse(security.login("alice",()->503).locked());
+        assertFalse(security.login("alice",()->403).locked());
         assertEquals(4,db.queryForObject("SELECT failures FROM login_attempts WHERE username='alice'",Integer.class));
-        assertTrue(security.login("alice",()->401).locked());
+        assertEquals(new AccountSecurity.Attempt(true,600,5),security.login("alice",()->401));
     }
     @Test void parallelAttemptsCannotBypassTheFiveAttemptLimit() throws Exception {
         var calls=new AtomicInteger();
@@ -87,9 +90,10 @@ class AccountSecurityDatabaseTest {
             var response=new MockHttpServletResponse();
             filter.doFilter(request,response,(q,s)->{((jakarta.servlet.http.HttpServletResponse)s).setStatus(401);s.getWriter().write("wrong password");});
             assertEquals(i==4?429:401,response.getStatus());
-            if(i==4) {assertEquals("300",response.getHeader("Retry-After"));assertTrue(response.getContentAsString().contains("TOO_MANY_REQUESTS"));assertFalse(response.getContentAsString().contains("wrong password"));}
+            if(i<4) assertTrue(response.getContentAsString().contains("已输错"+(i+1)+"次，还剩"+(4-i)+"次机会"));
+            if(i==4) {assertEquals("600",response.getHeader("Retry-After"));assertTrue(response.getContentAsString().contains("TOO_MANY_REQUESTS"));assertFalse(response.getContentAsString().contains("wrong password"));}
         }
-        clock.advance(Duration.ofMinutes(5));
+        clock.advance(Duration.ofMinutes(10));
         var first=login(filter);SecurityContextHolder.clearContext();var second=login(filter);
         var change=new MockHttpServletRequest("PUT",passwordPath);change.setSession(first);
         authenticate();var result=new MockHttpServletResponse();
@@ -99,6 +103,24 @@ class AccountSecurityDatabaseTest {
         var denied=new MockHttpServletResponse();filter.doFilter(protectedRequest,denied,(q,s)->fail("Old browser session reached protected handler"));
         assertEquals(401,denied.getStatus());assertTrue(second.isInvalid());
         SecurityContextHolder.clearContext();assertNotNull(login(filter));
+    }
+    @Test void shortNonstandardAndLongUsernamesStillCountTowardLockout() throws Exception {
+        var filter=new AccountSecurityFilter(security,new ObjectMapper(),application);
+        for(String username:new String[]{"a","用户名","x".repeat(100)}) {
+            for(int attempt=1;attempt<=6;attempt++) {
+                var request=new MockHttpServletRequest("POST",loginPath);
+                request.setContentType("application/json");
+                request.setContent(new ObjectMapper().writeValueAsBytes(Map.of("username",username,"password","1")));
+                var response=new MockHttpServletResponse();
+                int current=attempt;
+                filter.doFilter(request,response,(q,s)->{
+                    assertTrue(current<=5,"Locked usernames must not reach authentication");
+                    ((jakarta.servlet.http.HttpServletResponse)s).setStatus(401);
+                });
+                assertEquals(attempt>=5?429:401,response.getStatus());
+                if(attempt<5) assertTrue(response.getContentAsString().contains("已输错"+attempt+"次，还剩"+(5-attempt)+"次机会"));
+            }
+        }
     }
     private MockHttpSession login(AccountSecurityFilter filter) throws Exception {
         var request=new MockHttpServletRequest("POST",loginPath);request.setContentType("application/json");request.setContent("{\"username\":\"alice\",\"password\":\"correct\"}".getBytes());

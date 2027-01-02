@@ -46,7 +46,7 @@ public class AccountContactService {
         if (changed && !authorized && profile != null) identities.clearAccount(profile);
     }
 
-    static UUID accountProfile(SignedSite site, UUID account) {
+    public static UUID accountProfile(SignedSite site, UUID account) {
         return UUID.nameUUIDFromBytes((site.siteId() + ":" + account).getBytes(StandardCharsets.UTF_8));
     }
 

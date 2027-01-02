@@ -22,6 +22,8 @@ public final class AccountSecurityFilter extends OncePerRequestFilter {
     private final String application;
     private final String loginPath;
     private final String passwordPath;
+    private VisitorIdentityLifecycle identityLifecycle;
+    public void setIdentityLifecycle(VisitorIdentityLifecycle lifecycle) {this.identityLifecycle=lifecycle;}
     public AccountSecurityFilter(AccountSecurity security,ObjectMapper mapper,String application) {
         this.security=security;this.mapper=mapper;this.application=application;
         this.loginPath=application.equals("ecommerce")?"/api/login":"/api/auth/login";
@@ -63,16 +65,25 @@ public final class AccountSecurityFilter extends OncePerRequestFilter {
         try { var json=mapper.readTree(body);username=json==null?"":json.path("username").asText(""); }
         catch(tools.jackson.core.JacksonException error) {chain.doFilter(cached,response);return;}
         if(application.equals("social-media")) username=username.strip().toLowerCase(Locale.ROOT);
-        if(!username.matches("[A-Za-z0-9_]{3,64}")) {chain.doFilter(cached,response);return;}
+        if(username.isBlank()) {chain.doFilter(cached,response);return;}
+        // Invalid long usernames still share a persistent failure counter that fits the database key.
+        if(username.length()>64) username=longUsernameKey(username);
         var buffered=new ContentCachingResponseWrapper(response);
         var attempt=security.login(username,() -> {
             int result=run(chain,cached,buffered);
-            if(result>=200 && result<300) remember(cached);
+            if(result>=200 && result<300) {
+                remember(cached);
+                var auth=authenticated();
+                if(identityLifecycle!=null && auth!=null) identityLifecycle.login(cached,buffered,auth.getName());
+            }
             return result;
         });
         if(attempt.locked()) {
             buffered.resetBuffer();buffered.setHeader("Retry-After",Long.toString(attempt.retryAfterSeconds()));
-            error(buffered,429,"TOO_MANY_REQUESTS","连续登录失败次数过多，请在"+attempt.retryAfterSeconds()+"秒后重试");
+            error(buffered,429,"TOO_MANY_REQUESTS","用户名或密码连续错误5次，请在"+attempt.retryAfterSeconds()+"秒后重试");
+        } else if(attempt.failures()>0) {
+            buffered.resetBuffer();
+            error(buffered,401,"UNAUTHORIZED","用户名或密码错误，已输错"+attempt.failures()+"次，还剩"+(5-attempt.failures())+"次机会");
         }
         buffered.copyBodyToResponse();
     }
@@ -83,6 +94,12 @@ public final class AccountSecurityFilter extends OncePerRequestFilter {
         if(stamp==null) throw new AccountSecurity.ExpiredSession();
         var session=request.getSession();
         session.setAttribute(ACCOUNT_ID,stamp.accountId());session.setAttribute(VERSION,stamp.version());
+    }
+    private static String longUsernameKey(String username) {
+        try {
+            byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(username.getBytes(StandardCharsets.UTF_8));
+            return "~"+java.util.HexFormat.of().formatHex(digest).substring(0,63);
+        } catch(java.security.NoSuchAlgorithmException error) {throw new IllegalStateException(error);}
     }
     private static AccountSecurity.Stamp readStamp(HttpServletRequest request) {
         var session=request.getSession(false);
@@ -98,7 +115,7 @@ public final class AccountSecurityFilter extends OncePerRequestFilter {
     }
     private static void error(HttpServletResponse response,int status,String code,String message) throws IOException {
         response.setStatus(status);response.setContentType("application/json;charset=UTF-8");
-        response.getWriter().write("{\"code\":\""+code+"\",\"message\":\""+message+"\",\"data\":null}");
+        response.getOutputStream().write(("{\"code\":\""+code+"\",\"message\":\""+message+"\",\"data\":null}").getBytes(StandardCharsets.UTF_8));
     }
     private static int run(FilterChain chain,HttpServletRequest request,HttpServletResponse response) {
         try {chain.doFilter(request,response);return response.getStatus();}

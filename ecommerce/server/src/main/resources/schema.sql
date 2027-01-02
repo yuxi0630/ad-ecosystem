@@ -236,3 +236,14 @@ CREATE TABLE IF NOT EXISTS login_attempts (
  locked_until TIMESTAMPTZ,last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS login_attempts_expiry_idx ON login_attempts(last_attempt_at);
+
+-- Login boundaries and retryable anonymous-history association.
+ALTER TABLE visitors ADD COLUMN IF NOT EXISTS fresh_identity BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS visitor_account_links (
+ visitor_id UUID PRIMARY KEY REFERENCES visitors(id),
+ account_subject UUID NOT NULL, account_version BIGINT NOT NULL,
+ linked_at TIMESTAMPTZ NOT NULL, published_at TIMESTAMPTZ
+);
+-- A browser may have separate login boundaries for different accounts.
+ALTER TABLE visitor_account_links DROP CONSTRAINT IF EXISTS visitor_account_links_pkey;
+ALTER TABLE visitor_account_links ADD PRIMARY KEY(visitor_id,account_subject);

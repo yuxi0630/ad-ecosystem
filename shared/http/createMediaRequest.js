@@ -1,12 +1,11 @@
 
+import { createCsrfRequest } from './createCsrfRequest.js';
+
 // Each site owns its CSRF cache, even when clients share the same implementation.
 export function createMediaRequest(baseUrl) {
-  let csrf;
-
-  return async function request(path, options = {}) {
+  return createCsrfRequest(async function send(path, options = {}, csrf) {
     const method = options.method || 'GET';
     const writes = !['GET', 'HEAD'].includes(method);
-    if (writes && !csrf) csrf = await request('/auth/csrf');
 
     let response;
     try {
@@ -24,10 +23,10 @@ export function createMediaRequest(baseUrl) {
       throw new Error('无法连接服务器');
     }
     const payload = response.status === 204 ? null : await response.json().catch(() => null);
-    if ([401, 403].includes(response.status) || ['/auth/login', '/auth/logout', '/auth/register'].includes(path)) csrf = null;
-    if (!response.ok) throw Object.assign(new Error(payload?.message || '请求失败'), { status: response.status });
+    if (!response.ok) throw Object.assign(new Error(payload?.message || '请求失败'), {
+      status: response.status, retryAfterSeconds: Number(response.headers.get('Retry-After')),
+    });
     const value = payload?.code === 'SUCCESS' ? payload.data : payload;
-    if (path === '/auth/csrf') csrf = value;
     return value;
-  };
+  }, ['/auth/login', '/auth/logout', '/auth/register', '/account/password']);
 }

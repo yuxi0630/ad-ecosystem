@@ -20,8 +20,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api")
 public class ReaderController {
-    record Credentials(@NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,24}") String username,
-                       @NotBlank @Size(max = 72) String password) {}
+    record Credentials(@NotBlank String username, @NotBlank String password) {}
     record Registration(@NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,24}") String username,
                         @NotBlank @Size(min = 6, max = 72) String password,
                         @NotNull @Valid RegistrationContact contact,

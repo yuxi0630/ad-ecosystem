@@ -10,7 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Persistent per-account lockout and revocation versions, scoped to this site's database. */
 public final class AccountSecurity {
     public record Stamp(long accountId,long version) {}
-    public record Attempt(boolean locked,long retryAfterSeconds) {}
+    public record Attempt(boolean locked,long retryAfterSeconds,int failures) {}
     public static final class ExpiredSession extends RuntimeException {}
     private final JdbcTemplate db;
     private final TransactionTemplate transaction;
@@ -31,23 +31,23 @@ public final class AccountSecurity {
             db.update("INSERT INTO login_attempts(username,last_attempt_at) VALUES(?,?) ON CONFLICT DO NOTHING",username,now);
             var row=db.queryForMap("SELECT failures,locked_until FROM login_attempts WHERE username=? FOR UPDATE",username);
             var until=db.queryForObject("SELECT locked_until FROM login_attempts WHERE username=?",OffsetDateTime.class,username);
-            if(until!=null && now.isBefore(until)) return new Attempt(true,Math.max(1,Duration.between(now,until).toSeconds()+1));
+            if(until!=null && now.isBefore(until)) return new Attempt(true,Math.max(1,(Duration.between(now,until).toMillis()+999)/1000),5);
             int failures=until==null?((Number)row.get("failures")).intValue():0;
             // Serialize password verification with password updates for the same account.
             stamp(username," FOR UPDATE");
             int result=authenticate.getAsInt();
             if(result>=200 && result<300) {
                 db.update("DELETE FROM login_attempts WHERE username=?",username);
-                return new Attempt(false,0);
+                return new Attempt(false,0,0);
             }
             if(result==401) {
                 failures++;
                 boolean locked=failures>=5;
                 db.update("UPDATE login_attempts SET failures=?,locked_until=?,last_attempt_at=? WHERE username=?",
-                    failures,locked?now.plusMinutes(5):null,now,username);
-                return new Attempt(locked,locked?300:0);
+                    failures,locked?now.plusMinutes(10):null,now,username);
+                return new Attempt(locked,locked?600:0,failures);
             }
-            return new Attempt(false,0);
+            return new Attempt(false,0,0);
         });
     }
     public boolean changePassword(String username,Stamp session,IntSupplier change) {

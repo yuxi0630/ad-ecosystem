@@ -47,7 +47,7 @@ public class SecurityConfig {
   }
 
   @Bean
-  SecurityFilterChain security(HttpSecurity http, com.adecosystem.security.AccountSecurityFilter accountSecurityFilter) throws Exception {
+  SecurityFilterChain security(HttpSecurity http, com.adecosystem.security.AccountSecurityFilter accountSecurityFilter, com.adecosystem.security.VisitorIdentityLifecycle visitorIdentityLifecycle) throws Exception {
     http
       .csrf(c -> c.ignoringRequestMatchers("/api/site/**", "/api/events/browse", "/api/events/impression", "/api/events/click", "/api/ads/request"))
       .authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
@@ -58,7 +58,7 @@ public class SecurityConfig {
       )
       .logout(l ->
         l
-          .logoutUrl("/api/auth/logout")
+          .addLogoutHandler(visitorIdentityLifecycle).logoutUrl("/api/auth/logout")
           .invalidateHttpSession(true)
           .clearAuthentication(true)
           .deleteCookies("AD_PLATFORM_SESSION")

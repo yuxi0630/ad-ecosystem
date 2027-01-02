@@ -1,8 +1,6 @@
-let csrf;
-export async function request(path, options = {}) {
-  const method = options.method || "GET";
-  if (!["GET", "HEAD"].includes(method) && !csrf)
-    csrf = await request("/auth/csrf");
+import { createCsrfRequest } from '../../../../shared/http/createCsrfRequest.js';
+
+export const request = createCsrfRequest(async function send(path, options = {}, csrf) {
   let response;
   try {
     response = await fetch((import.meta.env.VITE_API_BASE_URL || "/api") + path, {
@@ -27,23 +25,16 @@ export async function request(path, options = {}) {
     throw new Error("服务器响应异常");
   }
   if (!response.ok) {
-    if (response.status === 401) csrf = null;
     if (
       response.status === 401 &&
       path !== "/auth/login" &&
       path !== "/auth/me"
     )
       window.dispatchEvent(new Event("session-expired"));
-    if (response.status === 403) csrf = null;
     const error = new Error(data?.message || "请求失败");
     error.status = response.status;
+    error.retryAfterSeconds = Number(response.headers.get('Retry-After'));
     throw error;
   }
-  if (
-    path === "/auth/login" ||
-    path === "/auth/logout" ||
-    path === "/auth/password"
-  )
-    csrf = null;
   return data?.code === "SUCCESS" ? data.data : data;
-}
+}, ['/auth/login', '/auth/logout', '/auth/password']);

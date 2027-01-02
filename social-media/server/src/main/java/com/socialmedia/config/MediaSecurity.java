@@ -18,13 +18,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @org.springframework.context.annotation.Import(com.adecosystem.security.AccountSecurityConfiguration.class)
 @Configuration
 public class MediaSecurity {
+    @Bean com.adecosystem.security.VisitorIdentityLifecycle.Reporter historyReporter(com.socialmedia.service.PlatformClient platform) {
+        return link -> platform.call("POST", "/api/site/identity/account-history", link);
+    }
     @Bean
-    SecurityFilterChain security(HttpSecurity http, com.adecosystem.security.AccountSecurityFilter accountSecurityFilter) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, com.adecosystem.security.AccountSecurityFilter accountSecurityFilter, com.adecosystem.security.VisitorIdentityLifecycle visitorIdentityLifecycle) throws Exception {
         return http.csrf(c -> c.ignoringRequestMatchers("/api/publisher-authorization/positions", "/api/publisher-authorization/exchange", "/api/publisher-authorization/credentials")).authorizeHttpRequests(a -> a.requestMatchers("/api/**").permitAll().anyRequest().denyAll())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((q, s, x) -> failure(q, s, 401, "UNAUTHORIZED", "请登录"))
                 .accessDeniedHandler((q, s, x) -> failure(q, s, 403, "FORBIDDEN", "无权限或会话校验已失效")))
-            .logout(l -> l.logoutUrl("/api/auth/logout").deleteCookies("SOCIAL_MEDIA_SESSION")
+            .logout(l -> l.addLogoutHandler(visitorIdentityLifecycle).logoutUrl("/api/auth/logout").deleteCookies("SOCIAL_MEDIA_SESSION")
                 .logoutSuccessHandler((q, s, a) -> {
                     RequestLoggingInterceptor.logBeforeMvc(q, s, 204);
                     s.setStatus(204);
@@ -47,7 +50,10 @@ public class MediaSecurity {
     AuthenticationManager manager(SocialDao dao, PasswordEncoder encoder) {
         UserDetailsService users = name -> {
             var account = dao.account(name);
-            if (account == null) throw new UsernameNotFoundException("账号或密码错误");
+            if (account == null) {
+                if (dao.loginDisabled(name)) return User.withUsername(name).password("").roles("MEMBER").disabled(true).build();
+                throw new UsernameNotFoundException("用户名或密码错误");
+            }
             return User.withUsername(name).password(account.passwordHash()).roles("MEMBER").build();
         };
         var provider = new DaoAuthenticationProvider(users);
